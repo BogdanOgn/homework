@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   deletedAvatarPaths,
-  IBalanceTransferResponse,
+  BalanceTransfer,
   ICreateUserData,
   UpdateUserData,
   UserResponse,
@@ -18,7 +18,7 @@ import {
 import { SORT_ORDER } from './enums/sort-order.enum.js';
 import { UserAvatarFilters } from './dto/user-avatar-filters.dto.js';
 import { UserActiveFiltersDto } from './dto/user-active-filters.dto.js';
-import { BalanceTransaction, Prisma } from '@generated/prisma/client.js';
+import { Prisma } from '@generated/prisma/client.js';
 import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfer-history-filters.dto.js';
 import { UserBalanceTransferHistoryListResponseDto } from './dto/user-balance-transfer-history-list-response.dto.js';
 import { ConfigService } from '@nestjs/config';
@@ -394,7 +394,7 @@ export class UserRepository {
     sendedBalance: number,
     idempotencyKey: string,
   ): Promise<
-    | IBalanceTransferResponse
+    | BalanceTransfer
     | { idempotencyKeyException: true }
     | { balanceException: true }
   > {
@@ -446,7 +446,7 @@ export class UserRepository {
             },
           });
 
-          return this.transferResponse(balanceHistory);
+          return balanceHistory;
         },
         {
           maxWait: 5000,
@@ -538,24 +538,13 @@ export class UserRepository {
     };
   }
 
-  private transferResponse(data: BalanceTransaction): IBalanceTransferResponse {
-    return {
-      oldBalance: +data.senderOldBalance,
-      newBalance: +data.senderNewBalance,
-      senderLogin: data.senderLogin,
-      recipientLogin: data.recipientLogin,
-    };
-  }
-
   private async getExistingTransfer(
     client: Prisma.TransactionClient,
     senderId: string,
     recipientId: string,
     sendedBalance: number,
     idempotencyKey: string,
-  ): Promise<
-    IBalanceTransferResponse | { idempotencyKeyException: true } | null
-  > {
+  ): Promise<BalanceTransfer | { idempotencyKeyException: true } | null> {
     const existingTransaction = await client.balanceTransaction.findUnique({
       where: {
         senderId_idempotencyKey: {
@@ -574,7 +563,7 @@ export class UserRepository {
       return { idempotencyKeyException: true };
     }
 
-    return this.transferResponse(existingTransaction);
+    return existingTransaction;
   }
 
   private getAvatarTTLCondition(): Date {

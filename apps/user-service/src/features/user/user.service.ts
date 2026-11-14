@@ -12,7 +12,8 @@ import {
 import { UserRepository } from './user.repository.js';
 import type {
   deletedAvatarPaths,
-  IBalanceTransferResponse,
+  IBalanceTransferClientResponse,
+  BalanceTransfer,
   ICreateUserData,
   UpdateUserData,
   UserResponse,
@@ -34,6 +35,8 @@ import { UserBalanceTransferDto } from './dto/user-balance-transfer.dto.js';
 import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfer-history-filters.dto.js';
 import { UserBalanceTransferHistoryListResponseDto } from './dto/user-balance-transfer-history-list-response.dto.js';
 import { randomUUID } from 'crypto';
+import { ClientKafka } from '@nestjs/microservices';
+import { ITransferNotification, NOTIFICATION_SERVICE } from '@app/common';
 
 @Injectable()
 export class UserService {
@@ -42,6 +45,7 @@ export class UserService {
 
   constructor(
     @Inject(CACHE_MANAGER) private cache: Cache,
+    @Inject(NOTIFICATION_SERVICE) private notificationClient: ClientKafka,
     private readonly userRepository: UserRepository,
     private readonly tokenService: TokenService,
     private readonly imagesService: ImagesService,
@@ -242,7 +246,7 @@ export class UserService {
     transferDto: UserBalanceTransferDto,
     userId: string,
     idempotencyKey: string,
-  ): Promise<IBalanceTransferResponse> {
+  ): Promise<IBalanceTransferClientResponse> {
     const { recipientId, balance } = transferDto;
 
     if (!idempotencyKey) {
@@ -289,7 +293,17 @@ export class UserService {
       '[Balance Transfer]: Transfer balanсe',
     );
 
-    return transfer;
+    const notificationEvent: ITransferNotification = {
+      eventId: transfer.id,
+      fromUserId: transfer.senderId,
+      toUserId: transfer.recipientId,
+      amount: String(transfer.sendedBalance),
+      occurredAt: transfer.createdAt.toISOString(),
+    };
+
+    this.notificationClient.emit('balance_transfer_created', notificationEvent);
+
+    return this.transferResponse(transfer);
   }
 
   async balanceTransferHistory(
@@ -316,5 +330,16 @@ export class UserService {
       this.cache.set(this.LIST_VERSION, randomUUID(), 60000),
       ...userIds.map((id) => this.cache.del(`user:${id}`)),
     ]);
+  }
+
+  private transferResponse(
+    data: BalanceTransfer,
+  ): IBalanceTransferClientResponse {
+    return {
+      oldBalance: +data.senderOldBalance,
+      newBalance: +data.senderNewBalance,
+      senderLogin: data.senderLogin,
+      recipientLogin: data.recipientLogin,
+    };
   }
 }

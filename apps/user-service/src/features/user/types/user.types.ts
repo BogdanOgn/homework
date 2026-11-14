@@ -1,5 +1,4 @@
 import { Avatar, BalanceTransaction, User } from '@generated/prisma/client.js';
-import { Request } from 'express';
 
 export interface ICreateUserData {
   login: string;
@@ -9,7 +8,9 @@ export interface ICreateUserData {
   aboutDescription?: string;
 }
 
-export interface IBalanceTransferResponse {
+export type BalanceTransfer = BalanceTransaction;
+
+export interface IBalanceTransferClientResponse {
   oldBalance: number;
   newBalance: number;
   senderLogin: string;

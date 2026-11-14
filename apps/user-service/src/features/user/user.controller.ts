@@ -26,7 +26,7 @@ import {
 } from './decorators/api-user.decorator.js';
 import { UsersFiltersDto } from './dto/users-filters.dto.js';
 import type {
-  IBalanceTransferResponse,
+  IBalanceTransferClientResponse,
   UserResponse,
   UserUploadAvatarResponse,
 } from './types/user.types.js';
@@ -125,7 +125,7 @@ export class UserController {
     @Body() dto: UserBalanceTransferDto,
     @AuthorizedUserData('id') userId: string,
     @IdempotencyKey() idempotencyKey: string,
-  ): Promise<IBalanceTransferResponse> {
+  ): Promise<IBalanceTransferClientResponse> {
     return this.userService.balanceTransfer(dto, userId, idempotencyKey);
   }
 

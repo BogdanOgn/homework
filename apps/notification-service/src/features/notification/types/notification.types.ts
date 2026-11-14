@@ -6,14 +6,6 @@ export interface IPongResponse {
   pingAt: string;
 }
 
-export interface ITransferNotification {
-  eventId: string;
-  fromUserId: string;
-  toUserId: string;
-  amount: string;
-  occurredAt: string;
-}
-
 export interface ISocketData {
   user: IAccessTokenPayload;
 }

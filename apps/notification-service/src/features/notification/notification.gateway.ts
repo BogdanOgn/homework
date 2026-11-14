@@ -8,12 +8,11 @@ import {
 } from '@nestjs/websockets';
 import { Logger } from '@nestjs/common';
 import type {
-  ITransferNotification,
   NotificationNamespace,
   IPongResponse,
   AuthSocket,
 } from './types/notification.types.js';
-import { AccessTokenService } from '@app/common';
+import { AccessTokenService, type ITransferNotification } from '@app/common';
 
 @WebSocketGateway({
   namespace: 'notifications',
