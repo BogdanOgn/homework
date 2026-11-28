@@ -123,6 +123,9 @@ export class UserService {
     file: IUploadedMulterFile,
     userId: string,
   ): Promise<UserUploadAvatarResponse> {
+    let avatar:
+      UserUploadAvatarResponse | { hasLimit: true } | { isConflict: true };
+
     const images = await this.userRepository.findAvatarsByUserId(userId);
 
     if (images.length >= 5) {
@@ -135,7 +138,7 @@ export class UserService {
     );
 
     try {
-      const avatar = await this.userRepository.avatarUpload(userId, path);
+      avatar = await this.userRepository.avatarUpload(userId, path);
 
       if ('hasLimit' in avatar) {
         throw new UnprocessableEntityException('Image upload limit exceeded');
@@ -145,12 +148,6 @@ export class UserService {
           'Too many concurrent avatar uploads, try again later',
         );
       }
-
-      await this.invalidateListCache(userId);
-
-      this.logger.log({ userId, path }, '[Avatar Upload]: Upload avatar');
-
-      return avatar;
     } catch (error: unknown) {
       await this.imagesService.removeImage({ path });
 
@@ -163,6 +160,12 @@ export class UserService {
 
       throw new BadGatewayException('The file could not be uploaded');
     }
+
+    await this.invalidateListCache(userId);
+
+    this.logger.log({ userId, path }, '[Avatar Upload]: Upload avatar');
+
+    return avatar;
   }
 
   async avatarSoftDelete(avatarId: string, userId: string): Promise<string> {
@@ -331,9 +334,13 @@ export class UserService {
   }
 
   private async invalidateListCache(...userIds: string[]): Promise<void> {
-    await Promise.all([
-      this.cache.set(this.LIST_VERSION, randomUUID(), 60000),
-      ...userIds.map((id) => this.cache.del(`user:${id}`)),
-    ]);
+    try {
+      await Promise.all([
+        this.cache.set(this.LIST_VERSION, randomUUID(), 60000),
+        ...userIds.map((id) => this.cache.del(`user:${id}`)),
+      ]);
+    } catch (error: unknown) {
+      this.logger.warn({ userIds, error }, 'Failed to invalidate user cache');
+    }
   }
 }
