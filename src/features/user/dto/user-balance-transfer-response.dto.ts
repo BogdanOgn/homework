@@ -1,20 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNumber, IsString } from 'class-validator';
+import { IsString } from 'class-validator';
 
 export class UserBalanceTransferResponseDto {
   @ApiProperty({
     description: 'Old sender user balance',
-    example: '150',
+    example: '150.00',
   })
-  @IsNumber()
-  oldBalance!: number;
+  @IsString()
+  oldBalance!: string;
 
   @ApiProperty({
     description: 'New sender user balance',
     example: '99.55',
   })
-  @IsNumber()
-  newBalance!: number;
+  @IsString()
+  newBalance!: string;
 
   @ApiProperty({
     description: 'Sender user login',

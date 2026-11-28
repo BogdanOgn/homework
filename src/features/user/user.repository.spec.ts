@@ -32,6 +32,7 @@ describe('UserRepository', () => {
     },
     user: {
       update: vi.fn(),
+      updateManyAndReturn: vi.fn(),
     },
   };
 
@@ -66,7 +67,7 @@ describe('UserRepository', () => {
     it('two concurrent requests with the same key debit once and return the same result', async () => {
       tx.balanceTransaction.findUnique.mockResolvedValue(null);
       tx.balanceTransaction.create.mockResolvedValue(savedTransfer);
-      tx.user.update
+      tx.user.updateManyAndReturn
         .mockResolvedValueOnce({
           id: senderId,
           login: 'sender',
@@ -108,8 +109,8 @@ describe('UserRepository', () => {
       ]);
 
       const expected = {
-        oldBalance: 100,
-        newBalance: 50,
+        oldBalance: '100.00',
+        newBalance: '50.00',
         senderLogin: 'sender',
         recipientLogin: 'recipient',
       };

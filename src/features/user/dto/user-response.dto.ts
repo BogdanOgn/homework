@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNumber, IsPositive, IsString } from 'class-validator';
+import { IsInt, IsString } from 'class-validator';
 import { UserUploadAvatarResponseDto } from './user-upload-avatar-response.dto.js';
 import { UserUploadAvatarResponse } from '../types/user.types.js';
 
@@ -41,11 +41,10 @@ export class UserResponseDto {
 
   @ApiProperty({
     description: 'User account balance',
-    example: 150.0,
+    example: '150.00',
   })
-  @IsPositive()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  balance!: number;
+  @IsString()
+  balance!: string;
 
   @ApiProperty({
     description: 'User account created at',

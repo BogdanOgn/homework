@@ -28,6 +28,8 @@ import {
 } from './constants/max-retry.constant.js';
 import { transactionWithRetry } from '../../common/helpers/transaction-with-retry.helper.js';
 
+class TransferRecipientNotFoundError extends Error {}
+
 @Injectable()
 export class UserRepository {
   private readonly AVATARS_DELETED_TTL: string;
@@ -406,72 +408,90 @@ export class UserRepository {
     idempotencyKey: string,
   ): Promise<
     | IBalanceTransferResponse
-    | { idempotencyKeyException: true }
     | { balanceException: true }
+    | { idempotencyKeyException: true }
+    | { senderNotFound: true }
+    | { recipientNotFound: true }
+    | { isConflict: true }
   > {
     try {
-      return await this.prismaService.$transaction(
-        async (tx) => {
-          const existingTransfer = await this.getExistingTransfer(
-            tx,
-            senderId,
-            recipientId,
-            sendedBalance,
-            idempotencyKey,
-          );
-
-          if (existingTransfer) {
-            return existingTransfer;
-          }
-
-          const senderUpdated = await tx.user.update({
-            data: {
-              balance: { decrement: sendedBalance },
-            },
-            where: {
-              id: senderId,
-              deletedAt: null,
-              balance: { gte: sendedBalance },
-            },
-          });
-
-          const recipientUpdated = await tx.user.update({
-            data: {
-              balance: {
-                increment: sendedBalance,
-              },
-            },
-            where: { id: recipientId, deletedAt: null },
-          });
-
-          const balanceHistory = await tx.balanceTransaction.create({
-            data: {
-              senderId: senderUpdated.id,
-              senderLogin: senderUpdated.login,
-              senderOldBalance: +senderUpdated.balance.plus(sendedBalance),
-              senderNewBalance: senderUpdated.balance,
-              recipientId: recipientUpdated.id,
-              recipientLogin: recipientUpdated.login,
+      return await transactionWithRetry(() => {
+        return this.prismaService.$transaction(
+          async (tx) => {
+            const existingTransfer = await this.getExistingTransfer(
+              tx,
+              senderId,
+              recipientId,
               sendedBalance,
               idempotencyKey,
-            },
-          });
+            );
 
-          return this.transferResponse(balanceHistory);
-        },
-        {
-          maxWait: 5000,
-          timeout: 10000,
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        },
-      );
+            if (existingTransfer) {
+              return existingTransfer;
+            }
+
+            const [senderUpdated] = await tx.user.updateManyAndReturn({
+              data: {
+                balance: { decrement: sendedBalance },
+              },
+              where: {
+                id: senderId,
+                deletedAt: null,
+                balance: { gte: sendedBalance },
+              },
+            });
+
+            if (!senderUpdated) {
+              const sender = await tx.user.findFirst({
+                where: { id: senderId, deletedAt: null },
+              });
+              return sender
+                ? { balanceException: true }
+                : { senderNotFound: true };
+            }
+
+            const [recipientUpdated] = await tx.user.updateManyAndReturn({
+              data: {
+                balance: {
+                  increment: sendedBalance,
+                },
+              },
+              where: { id: recipientId, deletedAt: null },
+            });
+
+            if (!recipientUpdated) {
+              throw new TransferRecipientNotFoundError();
+            }
+
+            const balanceHistory = await tx.balanceTransaction.create({
+              data: {
+                senderId: senderUpdated.id,
+                senderLogin: senderUpdated.login,
+                senderOldBalance: senderUpdated.balance.plus(sendedBalance),
+                senderNewBalance: senderUpdated.balance,
+                recipientId: recipientUpdated.id,
+                recipientLogin: recipientUpdated.login,
+                sendedBalance,
+                idempotencyKey,
+              },
+            });
+
+            return this.transferResponse(balanceHistory);
+          },
+          {
+            maxWait: 5000,
+            timeout: 10000,
+            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          },
+        );
+      });
     } catch (error: unknown) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        if (error.code === 'P2025') {
-          return { balanceException: true };
-        }
+      if (error instanceof TransferRecipientNotFoundError) {
+        return { recipientNotFound: true };
+      }
 
-        if (error.code === 'P2002' || error.code === 'P2034') {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2002') {
           const existingTransfer = await this.getExistingTransfer(
             this.prismaService,
             senderId,
@@ -544,7 +564,12 @@ export class UserRepository {
     ]);
 
     return {
-      history,
+      history: history.map((entry) => ({
+        ...entry,
+        senderOldBalance: entry.senderOldBalance.toFixed(2),
+        senderNewBalance: entry.senderNewBalance.toFixed(2),
+        sendedBalance: entry.sendedBalance.toFixed(2),
+      })),
       total,
       pageSize,
       page,
@@ -554,8 +579,8 @@ export class UserRepository {
 
   private transferResponse(data: BalanceTransaction): IBalanceTransferResponse {
     return {
-      oldBalance: +data.senderOldBalance,
-      newBalance: +data.senderNewBalance,
+      oldBalance: data.senderOldBalance.toFixed(2),
+      newBalance: data.senderNewBalance.toFixed(2),
       senderLogin: data.senderLogin,
       recipientLogin: data.recipientLogin,
     };

@@ -284,8 +284,21 @@ export class UserService {
     if ('idempotencyKeyException' in transfer) {
       throw new ConflictException('Idempotency key already used');
     }
+
     if ('balanceException' in transfer) {
       throw new BadRequestException('Not enough balance');
+    }
+
+    if ('senderNotFound' in transfer) {
+      throw new NotFoundException('Sender not found');
+    }
+
+    if ('recipientNotFound' in transfer) {
+      throw new NotFoundException('Recipient not found');
+    }
+
+    if ('isConflict' in transfer) {
+      throw new ConflictException('Retry the transfer');
     }
 
     await this.invalidateListCache(userId, recipientId);

@@ -10,8 +10,8 @@ export interface ICreateUserData {
 }
 
 export interface IBalanceTransferResponse {
-  oldBalance: number;
-  newBalance: number;
+  oldBalance: string;
+  newBalance: string;
   senderLogin: string;
   recipientLogin: string;
 }
@@ -40,7 +40,11 @@ export type RequestWithUser = Request & { user?: RequestUser };
 
 export type deletedAvatarPaths = { Key: string; id: string };
 
+type HistoryMoneyField =
+  'senderOldBalance' | 'senderNewBalance' | 'sendedBalance';
+
 export type UserBalanceTransferHistoryResponse = Omit<
   BalanceTransaction,
-  'idempotencyKey'
->;
+  'idempotencyKey' | HistoryMoneyField
+> &
+  Record<HistoryMoneyField, string>;
