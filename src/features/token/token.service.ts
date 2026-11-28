@@ -37,24 +37,26 @@ export class TokenService {
     this.COOKIE_DOMAIN = configService.getOrThrow<string>('COOKIE_DOMAIN');
   }
 
+  async rotateTokens(user: ITokenPayload, oldToken: string) {
+    const pair = await this.signPair(user);
+    const expiresAt = new Date(Date.now() + ms(this.JWT_REFRESH_TOKEN_TTL));
+    const rotated = await this.tokenRepository.rotate(hashToken(oldToken), {
+      token: hashToken(pair.refreshToken),
+      userId: user.id,
+      expiresAt,
+    });
+
+    if (!rotated) {
+      throw new UnauthorizedException('Сессия истекла, войди заново');
+    }
+
+    return pair;
+  }
+
   async generateTokens(payload: ITokenPayload): Promise<ITokensResponse> {
-    const { id, login, email } = payload;
+    const { id } = payload;
 
-    const tokenPayload = { id, login, email };
-
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(tokenPayload, {
-        secret: this.JWT_ACCESS_SECRET,
-        expiresIn: this.JWT_ACCESS_TOKEN_TTL,
-      }),
-      this.jwtService.signAsync(
-        { ...tokenPayload, jti: randomUUID() },
-        {
-          secret: this.JWT_REFRESH_SECRET,
-          expiresIn: this.JWT_REFRESH_TOKEN_TTL,
-        },
-      ),
-    ]);
+    const { accessToken, refreshToken } = await this.signPair(payload);
 
     await this.tokenRepository.create({
       token: hashToken(refreshToken),
@@ -120,5 +122,26 @@ export class TokenService {
       secure: !isDev(this.configService),
       sameSite: isDev(this.configService) ? 'lax' : 'none',
     };
+  }
+
+  private async signPair(payload: ITokenPayload): Promise<ITokensResponse> {
+    const { id, login, email } = payload;
+    const tokenPayload = { id, login, email };
+
+    const [accessToken, refreshToken] = await Promise.all([
+      this.jwtService.signAsync(tokenPayload, {
+        secret: this.JWT_ACCESS_SECRET,
+        expiresIn: this.JWT_ACCESS_TOKEN_TTL,
+      }),
+      this.jwtService.signAsync(
+        { ...tokenPayload, jti: randomUUID() },
+        {
+          secret: this.JWT_REFRESH_SECRET,
+          expiresIn: this.JWT_REFRESH_TOKEN_TTL,
+        },
+      ),
+    ]);
+
+    return { accessToken, refreshToken };
   }
 }

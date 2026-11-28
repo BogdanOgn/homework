@@ -103,12 +103,7 @@ export class AuthService {
   }
 
   async refresh(user: ITokenPayload, token: string): Promise<ITokensResponse> {
-    await this.tokenService.deleteManyByToken(token);
-
-    const { accessToken, refreshToken } =
-      await this.tokenService.generateTokens(user);
-
-    return { accessToken: accessToken, refreshToken: refreshToken };
+    return this.tokenService.rotateTokens(user, token);
   }
 
   async validate(id: string): Promise<UserResponse> {
