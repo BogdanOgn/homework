@@ -49,6 +49,9 @@ export class UserService {
 
   async create(dto: ICreateUserData): Promise<UserResponse> {
     const user = await this.userRepository.create(dto);
+    if ('userConflict' in user) {
+      throw new ConflictException('Login or email alredy exist');
+    }
     await this.invalidateListCache();
 
     return user;
@@ -108,6 +111,9 @@ export class UserService {
       : dto;
 
     const user = await this.userRepository.update(id, updatedData);
+    if ('userConflict' in user) {
+      throw new ConflictException('Login or email alredy exist');
+    }
     await this.invalidateListCache(id);
 
     return user;

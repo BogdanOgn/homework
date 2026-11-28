@@ -40,13 +40,17 @@ export class UserRepository {
     );
   }
 
-  async create(dto: ICreateUserData): Promise<UserResponse> {
-    const user = await this.prismaService.user.create({
-      omit: {
-        password: true,
-      },
-      data: dto,
-    });
+  async create(
+    dto: ICreateUserData,
+  ): Promise<UserResponse | { userConflict: true }> {
+    const user = await this.prismaService.user
+      .create({
+        omit: {
+          password: true,
+        },
+        data: dto,
+      })
+      .catch((error: unknown) => this.throwUserWriteError(error));
 
     return user;
   }
@@ -164,23 +168,28 @@ export class UserRepository {
     });
   }
 
-  async update(id: string, dto: UpdateUserData): Promise<UserResponse> {
-    const user = await this.prismaService.user.update({
-      omit: {
-        password: true,
-      },
-      where: { id },
-      data: {
-        login: dto.login,
-        email: dto.email,
-        aboutDescription: dto.aboutDescription,
-        password: dto.password,
-        age: dto.age,
-      },
-      include: {
-        avatars: true,
-      },
-    });
+  async update(
+    id: string,
+    dto: UpdateUserData,
+  ): Promise<UserResponse | { userConflict: true }> {
+    const user = await this.prismaService.user
+      .update({
+        omit: {
+          password: true,
+        },
+        where: { id },
+        data: {
+          login: dto.login,
+          email: dto.email,
+          aboutDescription: dto.aboutDescription,
+          password: dto.password,
+          age: dto.age,
+        },
+        include: {
+          avatars: true,
+        },
+      })
+      .catch((error: unknown) => this.throwUserWriteError(error));
 
     return user;
   }
@@ -584,5 +593,15 @@ export class UserRepository {
 
   private getAvatarTTLCondition(): Date {
     return new Date(Date.now() - Number(this.AVATARS_DELETED_TTL));
+  }
+
+  private throwUserWriteError(error: unknown): { userConflict: true } {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      return { userConflict: true };
+    }
+    throw error;
   }
 }
