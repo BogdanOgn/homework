@@ -12,6 +12,7 @@ import { CronJob } from 'cron';
 export class AvatarCleanupService {
   private readonly AVATARS_DELETE_SIZE: string;
   private readonly AVATARS_CRON_EXPRESSION: string;
+  private readonly AVATAR_CLEANUP_MS: string;
 
   constructor(
     @InjectQueue('avatars') private avatarsQueue: Queue,
@@ -26,6 +27,8 @@ export class AvatarCleanupService {
     this.AVATARS_CRON_EXPRESSION = this.configService.getOrThrow<string>(
       'AVATARS_CRON_EXPRESSION',
     );
+    this.AVATAR_CLEANUP_MS =
+      this.configService.getOrThrow<string>('AVATAR_CLEANUP_MS');
   }
 
   onModuleInit(): void {
@@ -44,7 +47,7 @@ export class AvatarCleanupService {
       {
         deduplication: { id: 'cleanup' },
         attempts: 5,
-        backoff: { type: 'exponential', delay: 1_000 },
+        backoff: { type: 'exponential', delay: +this.AVATAR_CLEANUP_MS },
         removeOnComplete: true,
       },
     );
@@ -61,6 +64,7 @@ export class AvatarCleanupService {
       if (!avatars.length) break;
 
       const avatarPaths = avatars.map(({ Key }) => ({ Key }));
+
       const deletedAvatars = await this.imagesService.removeManyImage({
         paths: avatarPaths,
       });
@@ -71,9 +75,24 @@ export class AvatarCleanupService {
         );
       }
 
-      await this.userService.clearAllDeletedAvatar(deletedAvatars.deleted);
+      const deletedKeys = new Set(deletedAvatars.deleted);
 
-      removedAvatars += deletedAvatars.deleted.length;
+      const cofirmedAvatars = avatars.filter(({ Key }) => deletedKeys.has(Key));
+
+      if (cofirmedAvatars.length) {
+        const ids = cofirmedAvatars.map(({ id }) => id);
+        await this.userService.clearAllDeletedAvatar(
+          ids,
+          cofirmedAvatars[0].cleanupStartedAt,
+        );
+      }
+      if (cofirmedAvatars.length < avatars.length) {
+        throw new Error(
+          `Failed remove avatars: ${cofirmedAvatars.length}/${avatars.length} failed`,
+        );
+      }
+
+      removedAvatars += cofirmedAvatars.length;
     }
 
     return { deletedLength: removedAvatars };

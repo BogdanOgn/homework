@@ -33,6 +33,7 @@ class TransferRecipientNotFoundError extends Error {}
 @Injectable()
 export class UserRepository {
   private readonly AVATARS_DELETED_TTL: string;
+  private readonly AVATAR_CLEANUP_MS: string;
   constructor(
     private readonly configService: ConfigService,
     private readonly prismaService: PrismaService,
@@ -40,6 +41,8 @@ export class UserRepository {
     this.AVATARS_DELETED_TTL = this.configService.getOrThrow<string>(
       'AVATARS_DELETED_TTL',
     );
+    this.AVATAR_CLEANUP_MS =
+      this.configService.getOrThrow<string>('AVATAR_CLEANUP_MS');
   }
 
   async create(
@@ -306,6 +309,7 @@ export class UserRepository {
               id: avatarId,
               userId,
               deletedAt: { not: null, gt: this.getAvatarTTLCondition() },
+              cleanupStartedAt: null,
             },
             data: {
               deletedAt: null,
@@ -328,27 +332,50 @@ export class UserRepository {
   }
 
   async findAllPathsDeletedAvatar(take: number): Promise<deletedAvatarPaths[]> {
+    const where = {
+      deletedAt: { not: null, lte: this.getAvatarTTLCondition() },
+      OR: [
+        { cleanupStartedAt: null },
+        { cleanupStartedAt: { lte: this.getAvatarCleanupMs() } },
+      ],
+    };
+
     const deletedAvatars = await this.prismaService.avatar.findMany({
-      where: { deletedAt: { not: null, lte: this.getAvatarTTLCondition() } },
+      where,
       take,
       orderBy: {
         id: SORT_ORDER.ASC,
       },
     });
 
-    const deletedAvatarsArray = deletedAvatars.map((avatar) => {
-      return {
-        Key: avatar.path,
-        id: avatar.id,
-      };
+    const cleanupStartedAt = new Date();
+
+    const updatedAvatars = await this.prismaService.avatar.updateManyAndReturn({
+      where: {
+        ...where,
+        id: { in: deletedAvatars.map(({ id }) => id) },
+      },
+      data: { cleanupStartedAt },
+      select: { id: true, path: true },
     });
 
-    return deletedAvatarsArray;
+    return updatedAvatars.map(({ id, path }) => ({
+      id,
+      Key: path,
+      cleanupStartedAt,
+    }));
   }
 
-  async clearAllDeletedAvatar(paths: string[]): Promise<void> {
+  async clearAllDeletedAvatar(
+    ids: string[],
+    cleanupStartedAt: Date,
+  ): Promise<void> {
     await this.prismaService.avatar.deleteMany({
-      where: { path: { in: paths }, deletedAt: { not: null } },
+      where: {
+        id: { in: ids },
+        cleanupStartedAt,
+        deletedAt: { not: null },
+      },
     });
   }
 
@@ -633,6 +660,10 @@ export class UserRepository {
 
   private getAvatarTTLCondition(): Date {
     return new Date(Date.now() - Number(this.AVATARS_DELETED_TTL));
+  }
+
+  private getAvatarCleanupMs(): Date {
+    return new Date(Date.now() - Number(this.AVATAR_CLEANUP_MS));
   }
 
   private throwUserWriteError(error: unknown): { userConflict: true } {

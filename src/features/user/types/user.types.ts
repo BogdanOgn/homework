@@ -38,7 +38,11 @@ export type RequestUser = AuthorizedUser & { refreshToken?: string };
 
 export type RequestWithUser = Request & { user?: RequestUser };
 
-export type deletedAvatarPaths = { Key: string; id: string };
+export type deletedAvatarPaths = {
+  Key: string;
+  id: string;
+  cleanupStartedAt: Date;
+};
 
 type HistoryMoneyField =
   'senderOldBalance' | 'senderNewBalance' | 'sendedBalance';

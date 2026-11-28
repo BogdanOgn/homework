@@ -337,8 +337,11 @@ export class UserService {
     return await this.userRepository.findAllPathsDeletedAvatar(take);
   }
 
-  async clearAllDeletedAvatar(paths: string[]): Promise<void> {
-    await this.userRepository.clearAllDeletedAvatar(paths);
+  async clearAllDeletedAvatar(
+    ids: string[],
+    cleanupStartedAt: Date,
+  ): Promise<void> {
+    await this.userRepository.clearAllDeletedAvatar(ids, cleanupStartedAt);
   }
 
   private async getCacheVersion(): Promise<string> {

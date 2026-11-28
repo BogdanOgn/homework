@@ -15,8 +15,8 @@ import type { IRemoveManyFilesResult } from './interfaces/remove-many-files-resu
 @Injectable()
 export class S3Service extends IFileService {
   private readonly logger = new Logger(S3Service.name);
-
   private readonly bucketName: string;
+  private readonly AVATAR_ABORT_SIGNAL_MS: string;
 
   constructor(
     @Inject(S3Lib) private readonly S3: AWS.S3,
@@ -24,6 +24,9 @@ export class S3Service extends IFileService {
   ) {
     super();
     this.bucketName = configService.getOrThrow<string>('S3_BUCKET_NAME');
+    this.AVATAR_ABORT_SIGNAL_MS = configService.getOrThrow<string>(
+      'AVATAR_ABORT_SIGNAL_MS',
+    );
   }
 
   async uploadFile(dto: UploadFilePayloadDto): Promise<UploadFileResultDto> {
@@ -103,6 +106,9 @@ export class S3Service extends IFileService {
           Delete: {
             Objects: paths,
           },
+        },
+        {
+          abortSignal: AbortSignal.timeout(+this.AVATAR_ABORT_SIGNAL_MS),
         },
         (error: unknown, data) => {
           if (!error) {

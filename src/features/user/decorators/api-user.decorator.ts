@@ -119,7 +119,7 @@ export const ApiAvatarUpload = () => {
       type: UserUploadAvatarDto,
     }),
     ApiBearerAuth(),
-    Throttle({ default: { limit: 3, ttl: 60000 } }),
+    // Throttle({ default: { limit: 3, ttl: 60000 } }),
     Post('/avatar'),
     HttpCode(HttpStatus.CREATED),
   );
