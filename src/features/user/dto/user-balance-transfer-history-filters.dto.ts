@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Min,
 } from 'class-validator';
 import { SORT_ORDER } from '../enums/sort-order.enum.js';
 import { Type } from 'class-transformer';
@@ -63,6 +64,8 @@ export class UserBalanceTransferHistoryFiltersDto {
     default: 1,
   })
   @Type(() => Number)
+  @IsOptional()
+  @Min(1)
   @IsInt()
   page?: number;
 
@@ -71,6 +74,8 @@ export class UserBalanceTransferHistoryFiltersDto {
     default: 10,
   })
   @Type(() => Number)
+  @IsOptional()
+  @Min(1)
   @IsInt()
   pageSize?: number;
 }
