@@ -81,8 +81,6 @@ import { SerializedRequest, SerializedResponse } from 'pino-std-serializers';
                 id: req.id,
                 method: req.method,
                 path: req.url.split('?', 1)[0],
-                url: req.url,
-                query: req.query,
               };
             },
             res: (res: SerializedResponse) => ({ statusCode: res.statusCode }),
