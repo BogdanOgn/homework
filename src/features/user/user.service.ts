@@ -169,8 +169,15 @@ export class UserService {
   }
 
   async avatarSoftDelete(avatarId: string, userId: string): Promise<string> {
-    await this.userRepository.avatarSoftDelete(avatarId, userId);
+    const { count } = await this.userRepository.avatarSoftDelete(
+      avatarId,
+      userId,
+    );
     await this.invalidateListCache(userId);
+
+    if (count === 0) {
+      throw new NotFoundException('There are no images to delete');
+    }
 
     return 'OK';
   }
@@ -185,8 +192,10 @@ export class UserService {
         throw new UnprocessableEntityException('Image upload limit exceeded');
       }
 
-      const deletedAvatar =
-        await this.userRepository.findDeletedAvatarById(avatarId);
+      const deletedAvatar = await this.userRepository.findDeletedAvatarById(
+        avatarId,
+        userId,
+      );
 
       if (!deletedAvatar) {
         throw new NotFoundException('Deleted image not found');
@@ -204,6 +213,9 @@ export class UserService {
         throw new ConflictException(
           'Too many concurrent avatar restore, try again later',
         );
+      }
+      if ('avatarNotFound' in restoredAvatar) {
+        throw new NotFoundException('Deleted image not found');
       }
 
       await this.invalidateListCache(userId);

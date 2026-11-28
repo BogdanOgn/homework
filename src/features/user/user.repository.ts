@@ -214,10 +214,12 @@ export class UserRepository {
 
   async findDeletedAvatarById(
     avatarId: string,
+    userId: string,
   ): Promise<UserUploadAvatarResponse | null> {
     const avatar = await this.prismaService.avatar.findFirst({
       where: {
         id: avatarId,
+        userId,
         deletedAt: { not: null, gt: this.getAvatarTTLCondition() },
       },
     });
@@ -260,11 +262,15 @@ export class UserRepository {
     }, AVATAR_UPLOAD_MAX_RETRY);
   }
 
-  async avatarSoftDelete(avatarId: string, userId: string): Promise<void> {
-    await this.prismaService.avatar.updateMany({
+  async avatarSoftDelete(
+    avatarId: string,
+    userId: string,
+  ): Promise<{ count: number }> {
+    return await this.prismaService.avatar.updateMany({
       where: {
         id: avatarId,
         userId,
+        deletedAt: null,
       },
       data: {
         deletedAt: new Date(),
@@ -276,7 +282,10 @@ export class UserRepository {
     avatarId: string,
     userId: string,
   ): Promise<
-    UserUploadAvatarResponse | { hasLimit: true } | { isConflict: true }
+    | UserUploadAvatarResponse
+    | { hasLimit: true }
+    | { isConflict: true }
+    | { avatarNotFound: true }
   > {
     return transactionWithRetry(() => {
       return this.prismaService.$transaction(
@@ -292,7 +301,7 @@ export class UserRepository {
             return { hasLimit: true };
           }
 
-          return await tx.avatar.update({
+          const [avatar] = await tx.avatar.updateManyAndReturn({
             where: {
               id: avatarId,
               userId,
@@ -302,6 +311,12 @@ export class UserRepository {
               deletedAt: null,
             },
           });
+
+          if (!avatar) {
+            return { avatarNotFound: true };
+          }
+
+          return avatar;
         },
         {
           maxWait: 5000,
