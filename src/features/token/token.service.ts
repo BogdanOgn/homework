@@ -47,7 +47,7 @@ export class TokenService {
     });
 
     if (!rotated) {
-      throw new UnauthorizedException('Сессия истекла, войди заново');
+      throw new UnauthorizedException('Session has been expired');
     }
 
     return pair;

@@ -320,7 +320,7 @@ export class UserService {
 
     this.logger.log(
       { userId, recipient: recipientId },
-      '[Balance Transfer]: Transfer balanсe',
+      '[Balance Transfer]: Transfer balance',
     );
 
     return transfer;

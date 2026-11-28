@@ -6,7 +6,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import cookieParser from 'cookie-parser';
 import { getSwaggerConfig } from './configs/swagger.config.js';
-import { HttpExсeptionFilter } from '@common/filters/http-exception.filter.js';
+import { HttpExceptionFilter } from '@common/filters/http-exception.filter.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -23,7 +23,7 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
-  app.useGlobalFilters(new HttpExсeptionFilter());
+  app.useGlobalFilters(new HttpExceptionFilter());
 
   const config = getSwaggerConfig();
   const documentFactory = () => SwaggerModule.createDocument(app, config);
