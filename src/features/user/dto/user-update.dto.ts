@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
@@ -55,5 +56,6 @@ export class UserUpdateDto {
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsInt()
   @Min(18)
+  @Max(100)
   age?: number;
 }

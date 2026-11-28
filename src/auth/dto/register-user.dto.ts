@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
   MinLength,
@@ -38,9 +39,11 @@ export class RegisterUserDto {
     default: 18,
     description: 'user age for register account',
     minimum: 18,
+    maximum: 100,
   })
   @IsInt()
   @Min(18)
+  @Max(100)
   age!: number;
 
   @ApiPropertyOptional({
