@@ -6,6 +6,7 @@ import {
   IsString,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 export class UserUpdateDto {
@@ -13,7 +14,7 @@ export class UserUpdateDto {
     description: 'user login for update',
     default: 'user',
   })
-  @IsOptional()
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsString()
   login?: string;
 
@@ -21,7 +22,7 @@ export class UserUpdateDto {
     description: 'user email for update',
     default: 'user@gmail.com',
   })
-  @IsOptional()
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsEmail()
   email?: string;
 
@@ -39,7 +40,7 @@ export class UserUpdateDto {
     description: 'user password for update',
     default: 'user123',
   })
-  @IsOptional()
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsString()
   password?: string;
 
@@ -47,7 +48,7 @@ export class UserUpdateDto {
     description: 'user age for update',
     default: 18,
   })
-  @IsOptional()
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
   @IsInt()
   @Min(18)
   age?: number;
