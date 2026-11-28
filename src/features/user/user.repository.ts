@@ -362,23 +362,23 @@ export class UserRepository {
       by: ['userId'],
       where: { deletedAt: null },
       having: {
-        id: { _count: { gte: 2 } },
+        id: { _count: { gt: 2 } },
       },
     });
 
     const usersIdsWithAvatars = usersWithAvatars.map((user) => user.userId);
 
-    const where = {
+    const where: Prisma.UserWhereInput = {
       id: {
         in: usersIdsWithAvatars,
       },
-      aboutDescription: { not: null },
+      aboutDescription: { not: null, notIn: [''] },
       deletedAt: null,
       age: {
         gte: filters.minAge,
         lte: filters.maxAge,
       },
-    } as const;
+    };
 
     const [total, users] = await Promise.all([
       this.prismaService.user.count({ where }),
