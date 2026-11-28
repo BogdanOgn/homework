@@ -74,6 +74,7 @@ export class UserRepository {
         omit: {
           password: true,
           role: true,
+          balance: true,
         },
         where,
         include: {
@@ -359,6 +360,7 @@ export class UserRepository {
         omit: {
           password: true,
           role: true,
+          balance: true,
         },
         where,
 

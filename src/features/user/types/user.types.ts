@@ -26,7 +26,7 @@ export type PublicUserResponseWithAvatars = PublicUserResponse & {
 
 export type UserResponse = Omit<User, 'password'>;
 
-export type PublicUserResponse = Omit<UserResponse, 'role'>;
+export type PublicUserResponse = Omit<UserResponse, 'role' | 'balance'>;
 
 export type UserResponseWithPassword = User;
 
