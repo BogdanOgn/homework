@@ -1,5 +1,5 @@
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -17,7 +17,7 @@ import KeyvRedis from '@keyv/redis';
 import { Keyv } from 'keyv';
 import { AvatarCleanupModule } from './features/avatar-cleanup/avatar-cleanup.module.js';
 import { randomUUID } from 'crypto';
-import type { Request, Response } from 'express';
+import { json, urlencoded, type Request, type Response } from 'express';
 import { SerializedRequest, SerializedResponse } from 'pino-std-serializers';
 
 @Module({
@@ -115,4 +115,8 @@ import { SerializedRequest, SerializedResponse } from 'pino-std-serializers';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(json(), urlencoded({ extended: true })).forRoutes('{*path}');
+  }
+}

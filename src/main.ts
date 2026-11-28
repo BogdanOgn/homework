@@ -9,7 +9,10 @@ import { getSwaggerConfig } from './configs/swagger.config.js';
 import { HttpExсeptionFilter } from '@common/filters/http-exception.filter.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    bodyParser: false,
+  });
 
   app.useLogger(app.get(Logger));
   app.use(cookieParser());
