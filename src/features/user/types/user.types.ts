@@ -40,4 +40,7 @@ export type RequestWithUser = Request & { user?: RequestUser };
 
 export type deletedAvatarPaths = { Key: string; id: string };
 
-export type UserBalanceTransferHistoryResponse = BalanceTransaction;
+export type UserBalanceTransferHistoryResponse = Omit<
+  BalanceTransaction,
+  'idempotencyKey'
+>;

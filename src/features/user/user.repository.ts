@@ -524,6 +524,9 @@ export class UserRepository {
         where,
       }),
       this.prismaService.balanceTransaction.findMany({
+        omit: {
+          idempotencyKey: true,
+        },
         where,
         take: pageSize,
         skip: (page - 1) * pageSize,

@@ -24,6 +24,22 @@ export class UserBalanceTransferHistoryResponseDto {
   senderLogin!: string;
 
   @ApiProperty({
+    description: 'Sender user old balance',
+    example: '150',
+  })
+  @IsPositive()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  senderOldBalance!: number;
+
+  @ApiProperty({
+    description: 'Sender user new balance',
+    example: '99.55',
+  })
+  @IsPositive()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  senderNewBalance!: number;
+
+  @ApiProperty({
     description: 'Recipient id',
     example: '5f684331-94be-4f0c-b439-aa7eea539f64',
   })
@@ -44,4 +60,11 @@ export class UserBalanceTransferHistoryResponseDto {
   @IsPositive()
   @IsNumber({ maxDecimalPlaces: 2 })
   sendedBalance!: number;
+
+  @ApiProperty({
+    description: 'Transfer balance date',
+    example: '2026-09-01T13:58:51.326Z',
+  })
+  @IsString()
+  createdAt!: Date;
 }
