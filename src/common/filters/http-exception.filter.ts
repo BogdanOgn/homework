@@ -26,11 +26,24 @@ export class HttpExсeptionFilter implements ExceptionFilter {
         ? exception.message
         : 'Internal server error';
 
+    const detail =
+      exception instanceof HttpException ? exception.getResponse() : undefined;
+    const errors =
+      detail &&
+      typeof detail === 'object' &&
+      'message' in detail &&
+      Array.isArray(detail.message)
+        ? detail.message.filter(
+            (item: unknown): item is string => typeof item === 'string',
+          )
+        : undefined;
+
     this.logger.error(message, exception);
 
     response.status(status).json({
       statusCode: status,
       message,
+      errors,
       timeStamp: new Date(),
       path: request.url,
     });
