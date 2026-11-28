@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   deletedAvatarPaths,
+  findAllAvatarsProps,
   IBalanceTransferResponse,
   ICreateUserData,
   UpdateUserData,
@@ -16,7 +17,6 @@ import {
   SORT_BY_USERS,
 } from './enums/sort-by.enum.js';
 import { SORT_ORDER } from './enums/sort-order.enum.js';
-import { UserAvatarFilters } from './dto/user-avatar-filters.dto.js';
 import { UserActiveFiltersDto } from './dto/user-active-filters.dto.js';
 import { BalanceTransaction, Prisma } from '@generated/prisma/client.js';
 import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfer-history-filters.dto.js';
@@ -199,10 +199,10 @@ export class UserRepository {
     return user;
   }
 
-  async findAvatarsByUserId(
-    userId: string,
-    filters?: UserAvatarFilters,
-  ): Promise<UserUploadAvatarResponse[]> {
+  async findAvatarsByUserId({
+    userId,
+    filters,
+  }: findAllAvatarsProps): Promise<UserUploadAvatarResponse[]> {
     const hasDeleted = filters?.hasDeleted ? {} : { deletedAt: null };
 
     const avatars = await this.prismaService.avatar.findMany({

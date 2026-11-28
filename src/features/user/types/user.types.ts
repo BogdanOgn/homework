@@ -1,5 +1,6 @@
 import { Avatar, BalanceTransaction, User } from '@generated/prisma/client.js';
 import { Request } from 'express';
+import { UserAvatarFilters } from '../dto/user-avatar-filters.dto.js';
 
 export interface ICreateUserData {
   login: string;
@@ -42,6 +43,12 @@ export type deletedAvatarPaths = {
   Key: string;
   id: string;
   cleanupStartedAt: Date;
+};
+
+export type findAllAvatarsProps = {
+  userId: string;
+  currentUserId?: string;
+  filters?: UserAvatarFilters;
 };
 
 type HistoryMoneyField =

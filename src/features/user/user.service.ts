@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   Inject,
   Injectable,
@@ -12,6 +13,7 @@ import {
 import { UserRepository } from './user.repository.js';
 import type {
   deletedAvatarPaths,
+  findAllAvatarsProps,
   IBalanceTransferResponse,
   ICreateUserData,
   UpdateUserData,
@@ -27,7 +29,6 @@ import * as bcrypt from 'bcrypt';
 import { IUploadedMulterFile } from '@providers/files/s3/interfaces/upload-file.interface.js';
 import { ImagesService } from '@features/images/images.service.js';
 import { FOLDERS } from '@features/images/enums/folder.enum.js';
-import { UserAvatarFilters } from './dto/user-avatar-filters.dto.js';
 import { UserActiveFiltersDto } from './dto/user-active-filters.dto.js';
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
 import { UserBalanceTransferDto } from './dto/user-balance-transfer.dto.js';
@@ -126,7 +127,7 @@ export class UserService {
     let avatar:
       UserUploadAvatarResponse | { hasLimit: true } | { isConflict: true };
 
-    const images = await this.userRepository.findAvatarsByUserId(userId);
+    const images = await this.userRepository.findAvatarsByUserId({ userId });
 
     if (images.length >= 5) {
       throw new UnprocessableEntityException('Image upload limit exceeded');
@@ -187,7 +188,7 @@ export class UserService {
     userId: string,
   ): Promise<UserUploadAvatarResponse> {
     try {
-      const images = await this.userRepository.findAvatarsByUserId(userId);
+      const images = await this.userRepository.findAvatarsByUserId({ userId });
       if (images.length >= 5) {
         throw new UnprocessableEntityException('Image upload limit exceeded');
       }
@@ -228,11 +229,20 @@ export class UserService {
     }
   }
 
-  async avatarFindAll(
-    userId: string,
-    filters: UserAvatarFilters,
-  ): Promise<UserUploadAvatarResponse[]> {
-    return await this.userRepository.findAvatarsByUserId(userId, filters);
+  async avatarFindAll({
+    userId,
+    currentUserId,
+    filters,
+  }: findAllAvatarsProps): Promise<UserUploadAvatarResponse[]> {
+    if (userId !== currentUserId && filters?.hasDeleted) {
+      throw new ForbiddenException('Forbidden access');
+    }
+
+    return await this.userRepository.findAvatarsByUserId({
+      userId,
+      currentUserId,
+      filters,
+    });
   }
 
   async findActiveUsers(

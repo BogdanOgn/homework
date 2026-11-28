@@ -117,8 +117,13 @@ export class UserController {
   async avatarFindAll(
     @Query() filters: UserAvatarFilters,
     @Param('userId') userId: string,
+    @AuthorizedUserData('id') currentUserId: string,
   ): Promise<UserUploadAvatarResponse[]> {
-    return await this.userService.avatarFindAll(userId, filters);
+    return await this.userService.avatarFindAll({
+      userId,
+      currentUserId,
+      filters,
+    });
   }
 
   @ApiBalanceTransfer()
