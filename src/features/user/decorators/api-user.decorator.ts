@@ -112,7 +112,7 @@ export const ApiAvatarUpload = () => {
     ApiBadGatewayResponse({ description: 'The file could not be uploaded' }),
     ApiCreatedResponse({ type: UserUploadAvatarResponseDto }),
     UseInterceptors(
-      FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+      FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
     ),
     ApiConsumes('multipart/form-data'),
     ApiBody({

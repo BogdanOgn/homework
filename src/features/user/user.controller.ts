@@ -85,7 +85,7 @@ export class UserController {
     @UploadedFile(
       new ParseFilePipe({
         validators: [
-          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp)$/ }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png)$/ }),
         ],
       }),
     )
