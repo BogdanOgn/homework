@@ -57,5 +57,6 @@ type HistoryMoneyField =
 export type UserBalanceTransferHistoryResponse = Omit<
   BalanceTransaction,
   'idempotencyKey' | HistoryMoneyField
-> &
-  Record<HistoryMoneyField, string>;
+> & { sendedBalance: string } & Partial<
+    Record<Exclude<HistoryMoneyField, 'sendedBalance'>, string>
+  >;

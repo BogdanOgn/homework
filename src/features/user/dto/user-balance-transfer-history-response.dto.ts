@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID } from 'class-validator';
 
 export class UserBalanceTransferHistoryResponseDto {
@@ -23,19 +23,19 @@ export class UserBalanceTransferHistoryResponseDto {
   @IsString()
   senderLogin!: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Sender user old balance',
     example: '150.00',
   })
   @IsString()
-  senderOldBalance!: string;
+  senderOldBalance?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Sender user new balance',
     example: '99.55',
   })
   @IsString()
-  senderNewBalance!: string;
+  senderNewBalance?: string;
 
   @ApiProperty({
     description: 'Recipient id',

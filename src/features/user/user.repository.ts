@@ -606,12 +606,24 @@ export class UserRepository {
     ]);
 
     return {
-      history: history.map((entry) => ({
-        ...entry,
-        senderOldBalance: entry.senderOldBalance.toFixed(2),
-        senderNewBalance: entry.senderNewBalance.toFixed(2),
-        sendedBalance: entry.sendedBalance.toFixed(2),
-      })),
+      history: history.map(
+        ({ senderOldBalance, senderNewBalance, sendedBalance, ...entry }) => {
+          const transfer = {
+            ...entry,
+            sendedBalance: sendedBalance.toFixed(2),
+          };
+
+          if (userId !== entry.senderId) {
+            return transfer;
+          }
+
+          return {
+            ...transfer,
+            senderOldBalance: senderOldBalance.toFixed(2),
+            senderNewBalance: senderNewBalance.toFixed(2),
+          };
+        },
+      ),
       total,
       pageSize,
       page,
