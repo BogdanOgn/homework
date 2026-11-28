@@ -4,6 +4,7 @@ import {
   FileTypeValidator,
   Param,
   ParseFilePipe,
+  ParseUUIDPipe,
   Query,
   UploadedFile,
 } from '@nestjs/common';
@@ -124,7 +125,7 @@ export class UserController {
   async balanceTransfer(
     @Body() dto: UserBalanceTransferDto,
     @AuthorizedUserData('id') userId: string,
-    @IdempotencyKey() idempotencyKey: string,
+    @IdempotencyKey(new ParseUUIDPipe()) idempotencyKey: string,
   ): Promise<IBalanceTransferResponse> {
     return this.userService.balanceTransfer(dto, userId, idempotencyKey);
   }
