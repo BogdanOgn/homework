@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
-import { ConfigService } from '@nestjs/config';
+import type { ConfigType } from '@nestjs/config';
+import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 import type { Queue } from 'bullmq';
 import { UserService } from '@features/user/user.service.js';
 import { ImagesService } from '@features/images/images.service.js';
@@ -10,18 +11,36 @@ import { AvatarCleanupService } from './avatar-cleanup.service.js';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 
-const config: Record<string, string> = {
-  AVATARS_DELETE_SIZE: '2',
-  AVATARS_CRON_EXPRESSION: '0 3 * * *',
+const config: ConfigType<typeof avatarCleanupConfig> = {
+  avatarsDeleteSize: 2,
+  avatarsCronExpression: '0 3 * * *',
+  avatarsDeletedTtl: 604_800_000,
+  avatarsCleanupMs: 1_000,
+  avatarsAbortSignalMs: 500,
 };
 
+const firstCleanupStartedAt = new Date('2026-10-23T03:00:00.000Z');
+const secondCleanupStartedAt = new Date('2026-10-23T03:00:01.000Z');
+
 const firstBatch: deletedAvatarPaths[] = [
-  { id: 'avatar-1', Key: 'avatars/avatar-1.png' },
-  { id: 'avatar-2', Key: 'avatars/avatar-2.png' },
+  {
+    id: 'avatar-1',
+    Key: 'avatars/avatar-1.png',
+    cleanupStartedAt: firstCleanupStartedAt,
+  },
+  {
+    id: 'avatar-2',
+    Key: 'avatars/avatar-2.png',
+    cleanupStartedAt: firstCleanupStartedAt,
+  },
 ];
 
 const secondBatch: deletedAvatarPaths[] = [
-  { id: 'avatar-3', Key: 'avatars/avatar-3.png' },
+  {
+    id: 'avatar-3',
+    Key: 'avatars/avatar-3.png',
+    cleanupStartedAt: secondCleanupStartedAt,
+  },
 ];
 
 describe('AvatarCleanupService', () => {
@@ -48,10 +67,8 @@ describe('AvatarCleanupService', () => {
           },
         },
         {
-          provide: ConfigService,
-          useValue: {
-            getOrThrow: vi.fn((key: string) => config[key]),
-          },
+          provide: avatarCleanupConfig.KEY,
+          useValue: config,
         },
         {
           provide: UserService,
@@ -86,7 +103,7 @@ describe('AvatarCleanupService', () => {
         {
           deduplication: { id: 'cleanup' },
           attempts: 5,
-          backoff: { type: 'exponential', delay: 1_000 },
+          backoff: { type: 'exponential', delay: config.avatarsCleanupMs },
           removeOnComplete: true,
         },
       );
@@ -103,7 +120,7 @@ describe('AvatarCleanupService', () => {
 
       expect(name).toBe('cleanup');
       expect(job).toBeInstanceOf(CronJob);
-      expect(job.cronTime.source).toBe(config.AVATARS_CRON_EXPRESSION);
+      expect(job.cronTime.source).toBe(config.avatarsCronExpression);
 
       void job.stop();
     });
@@ -154,32 +171,36 @@ describe('AvatarCleanupService', () => {
         paths: [{ Key: 'avatars/avatar-3.png' }],
       });
 
-      expect(userService.clearAllDeletedAvatar).toHaveBeenNthCalledWith(1, [
-        'avatars/avatar-1.png',
-        'avatars/avatar-2.png',
-      ]);
-      expect(userService.clearAllDeletedAvatar).toHaveBeenNthCalledWith(2, [
-        'avatars/avatar-3.png',
-      ]);
+      expect(userService.clearAllDeletedAvatar).toHaveBeenNthCalledWith(
+        1,
+        ['avatar-1', 'avatar-2'],
+        firstCleanupStartedAt,
+      );
+      expect(userService.clearAllDeletedAvatar).toHaveBeenNthCalledWith(
+        2,
+        ['avatar-3'],
+        secondCleanupStartedAt,
+      );
     });
 
-    it('clear only avatars whose files were removed from s3', async () => {
-      vi.mocked(userService.findAllPathsDeletedAvatar)
-        .mockResolvedValueOnce(firstBatch)
-        .mockResolvedValueOnce([]);
+    it('clears only confirmed avatars and fails the job on partial S3 failure', async () => {
+      vi.mocked(userService.findAllPathsDeletedAvatar).mockResolvedValueOnce(
+        firstBatch,
+      );
       vi.mocked(imagesService.removeManyImage).mockResolvedValueOnce({
         deleted: ['avatars/avatar-1.png'],
         failed: ['avatars/avatar-2.png'],
       });
 
-      await expect(avatarCleanupService.clearDeletedAvatars()).resolves.toEqual(
-        { deletedLength: 1 },
+      await expect(avatarCleanupService.clearDeletedAvatars()).rejects.toThrow(
+        'Failed remove avatars',
       );
 
       expect(userService.clearAllDeletedAvatar).toHaveBeenCalledTimes(1);
-      expect(userService.clearAllDeletedAvatar).toHaveBeenCalledWith([
-        'avatars/avatar-1.png',
-      ]);
+      expect(userService.clearAllDeletedAvatar).toHaveBeenCalledWith(
+        ['avatar-1'],
+        firstCleanupStartedAt,
+      );
     });
 
     it('throw when no files in batch were removed from s3', async () => {

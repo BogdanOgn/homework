@@ -106,6 +106,7 @@ describe('AuthService', () => {
           provide: TokenService,
           useValue: {
             generateTokens: vi.fn(),
+            rotateTokens: vi.fn(),
             validateRefreshToken: vi.fn(),
             deleteManyByExpires: vi.fn(),
             deleteManyByToken: vi.fn(),
@@ -277,15 +278,16 @@ describe('AuthService', () => {
 
   describe('refresh', () => {
     it('successfully refresh tokens', async () => {
-      vi.mocked(tokenService.generateTokens).mockResolvedValue(authResponse);
+      vi.mocked(tokenService.rotateTokens).mockResolvedValue(authResponse);
 
       await expect(
         authService.refresh(tokenPayload, refreshToken),
       ).resolves.toEqual(authResponse);
 
-      expect(tokenService.deleteManyByToken).toHaveBeenCalledWith(refreshToken);
-
-      expect(tokenService.generateTokens).toHaveBeenCalledWith(tokenPayload);
+      expect(tokenService.rotateTokens).toHaveBeenCalledExactlyOnceWith(
+        tokenPayload,
+        refreshToken,
+      );
     });
   });
 
