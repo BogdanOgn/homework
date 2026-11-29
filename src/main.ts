@@ -7,6 +7,8 @@ import { Logger } from 'nestjs-pino';
 import cookieParser from 'cookie-parser';
 import { getSwaggerConfig } from './configs/swagger.config.js';
 import { HttpExceptionFilter } from '@common/filters/http-exception.filter.js';
+import { ConfigType } from '@nestjs/config';
+import { appConfig } from '@configs/app.config.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -34,6 +36,7 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
 
-  await app.listen(process.env.PORT ?? 3000);
+  const { port } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
+  await app.listen(port);
 }
 await bootstrap();

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   deletedAvatarPaths,
@@ -21,28 +21,27 @@ import { UserActiveFiltersDto } from './dto/user-active-filters.dto.js';
 import { BalanceTransaction, Prisma } from '@generated/prisma/client.js';
 import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfer-history-filters.dto.js';
 import { UserBalanceTransferHistoryListResponseDto } from './dto/user-balance-transfer-history-list-response.dto.js';
-import { ConfigService } from '@nestjs/config';
+import { type ConfigType } from '@nestjs/config';
 import {
   AVATAR_RESTORE_MAX_RETRY,
   AVATAR_UPLOAD_MAX_RETRY,
 } from './constants/max-retry.constant.js';
 import { transactionWithRetry } from '../../common/helpers/transaction-with-retry.helper.js';
+import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 
 class TransferRecipientNotFoundError extends Error {}
 
 @Injectable()
 export class UserRepository {
-  private readonly AVATARS_DELETED_TTL: string;
-  private readonly AVATAR_CLEANUP_MS: string;
+  private readonly AVATARS_DELETED_TTL: number;
+  private readonly AVATAR_CLEANUP_MS: number;
   constructor(
-    private readonly configService: ConfigService,
+    @Inject(avatarCleanupConfig.KEY)
+    avatarCleanupEnv: ConfigType<typeof avatarCleanupConfig>,
     private readonly prismaService: PrismaService,
   ) {
-    this.AVATARS_DELETED_TTL = this.configService.getOrThrow<string>(
-      'AVATARS_DELETED_TTL',
-    );
-    this.AVATAR_CLEANUP_MS =
-      this.configService.getOrThrow<string>('AVATAR_CLEANUP_MS');
+    this.AVATARS_DELETED_TTL = avatarCleanupEnv.avatarsDeletedTtl;
+    this.AVATAR_CLEANUP_MS = avatarCleanupEnv.avatarsCleanupMs;
   }
 
   async create(
