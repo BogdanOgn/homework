@@ -1,6 +1,9 @@
 import { registerAs } from '@nestjs/config';
 import { databaseEnvSchema } from './env.schema.js';
 
-export const databaseConfig = registerAs('database', () => ({
-  url: databaseEnvSchema.parse(process.env).DATABASE_URL,
-}));
+export const databaseConfig = registerAs('database', () => {
+  const env = databaseEnvSchema.parse(process.env);
+  return {
+    url: env.DATABASE_URL,
+  };
+});

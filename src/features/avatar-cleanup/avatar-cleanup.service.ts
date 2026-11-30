@@ -14,7 +14,6 @@ export class AvatarCleanupService {
   private readonly AVATARS_DELETE_SIZE: number;
   private readonly AVATARS_CRON_EXPRESSION: string;
   private readonly AVATAR_CLEANUP_MS: number;
-
   constructor(
     @InjectQueue('avatars') private avatarsQueue: Queue,
     @Inject(avatarCleanupConfig.KEY)
