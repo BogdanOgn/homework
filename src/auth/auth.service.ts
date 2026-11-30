@@ -109,17 +109,20 @@ export class AuthService {
   async validate(id: string): Promise<UserResponse> {
     const cacheKey = `user:${id}`;
 
-    const cached = await this.cache.get<UserResponse>(cacheKey);
-
-    if (cached) {
-      this.logger.log(`[Cache Hit]: ${cacheKey}`);
-      return cached;
-    }
-
     const user = await this.userService.findById(id);
 
     if (user) {
-      await this.cache.set(cacheKey, user, 30000);
+      const cached = await this.cache.get<UserResponse>(cacheKey);
+
+      if (cached) {
+        this.logger.log(`[Cache Hit]: ${cacheKey}`);
+        return cached;
+      } else {
+        await this.cache.set(cacheKey, user, 30000);
+
+        this.logger.log(`[Cache Miss]: ${cacheKey}`);
+        return user;
+      }
     } else {
       this.logger.warn(
         { userId: id },
@@ -127,8 +130,5 @@ export class AuthService {
       );
       throw new UnauthorizedException('User not found');
     }
-
-    this.logger.log(`[Cache Miss]: ${cacheKey}`);
-    return user;
   }
 }
