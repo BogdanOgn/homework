@@ -24,6 +24,7 @@ import {
   ApiAvatarRestore,
   ApiBalanceTransfer,
   ApiBalanceTransferHistory,
+  ApiUpdatePassword,
 } from './decorators/api-user.decorator.js';
 import { UsersFiltersDto } from './dto/users-filters.dto.js';
 import type {
@@ -40,6 +41,7 @@ import { UserBalanceTransferDto } from './dto/user-balance-transfer.dto.js';
 import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfer-history-filters.dto.js';
 import { IdempotencyKey } from '@common/decorators/idempotency-key.decorator.js';
 import { UserBalanceTransferHistoryListResponseDto } from './dto/user-balance-transfer-history-list-response.dto.js';
+import { UserUpdatePasswordDto } from './dto/user-update-password.dto.js';
 
 @ApiTags('User')
 @Controller('user')
@@ -73,6 +75,14 @@ export class UserController {
     @AuthorizedUserData('id') userId: string,
   ): Promise<UserResponse> {
     return await this.userService.update(userId, dto);
+  }
+
+  @ApiUpdatePassword()
+  async updatePassword(
+    @Body() dto: UserUpdatePasswordDto,
+    @AuthorizedUserData('id') userId: string,
+  ): Promise<UserResponse> {
+    return await this.userService.updatePassword(userId, dto);
   }
 
   @ApiMe()

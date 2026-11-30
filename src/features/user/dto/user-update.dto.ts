@@ -42,14 +42,6 @@ export class UserUpdateDto {
   aboutDescription?: string;
 
   @ApiPropertyOptional({
-    description: 'user password for update',
-    default: 'user123',
-  })
-  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
-  @IsString()
-  password?: string;
-
-  @ApiPropertyOptional({
     description: 'user age for update',
     default: 18,
   })

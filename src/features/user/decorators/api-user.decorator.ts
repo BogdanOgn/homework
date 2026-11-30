@@ -98,6 +98,47 @@ export const ApiUpdate = () => {
     HttpCode(HttpStatus.OK),
   );
 };
+export const ApiUpdatePassword = () => {
+  return applyDecorators(
+    AccessTokenAuthorization(),
+    ApiOperation({
+      summary: 'Update user password',
+    }),
+    ApiUnauthorizedResponse({ description: 'Unauthorized' }),
+    ApiForbiddenResponse({ description: 'Forbidden access' }),
+    ApiNotFoundResponse({ description: 'User not found' }),
+    ApiBadRequestResponse({
+      description: 'Invalid request',
+      content: {
+        'application/json': {
+          examples: {
+            identicalPasswords: {
+              summary: 'identical passwords',
+              value: {
+                statusCode: 400,
+                message: 'The new password must be different from the old one',
+                error: 'Bad Request',
+              },
+            },
+            passwordDoesNotMatch: {
+              summary: 'wrong old password',
+              value: {
+                statusCode: 400,
+                message: 'The password does not match',
+                error: 'Bad Request',
+              },
+            },
+          },
+        },
+      },
+    }),
+    ApiOkResponse({ type: UserResponseDto }),
+    ApiBearerAuth(),
+    Throttle({ default: { limit: 10, ttl: 60000 } }),
+    Patch('/password'),
+    HttpCode(HttpStatus.OK),
+  );
+};
 
 export const ApiAvatarUpload = () => {
   return applyDecorators(

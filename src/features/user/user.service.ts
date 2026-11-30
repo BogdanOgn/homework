@@ -16,7 +16,6 @@ import type {
   findAllAvatarsProps,
   IBalanceTransferResponse,
   ICreateUserData,
-  UpdateUserData,
   UserResponse,
   UserResponseWithPassword,
   UserUploadAvatarResponse,
@@ -35,6 +34,7 @@ import { UserBalanceTransferDto } from './dto/user-balance-transfer.dto.js';
 import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfer-history-filters.dto.js';
 import { UserBalanceTransferHistoryListResponseDto } from './dto/user-balance-transfer-history-list-response.dto.js';
 import { randomUUID } from 'crypto';
+import { UserUpdatePasswordDto } from './dto/user-update-password.dto.js';
 
 @Injectable()
 export class UserService {
@@ -98,6 +98,12 @@ export class UserService {
     return await this.userRepository.findById(id);
   }
 
+  async findByIdWithPassword(
+    id: string,
+  ): Promise<UserResponseWithPassword | null> {
+    return await this.userRepository.findByIdWithPassword(id);
+  }
+
   async softDelete(id: string): Promise<string> {
     await this.userRepository.softDelete(id);
     await this.tokenService.deleteManyByUserId(id);
@@ -107,17 +113,63 @@ export class UserService {
   }
 
   async update(id: string, dto: UserUpdateDto): Promise<UserResponse> {
-    const updatedData: UpdateUserData = dto.password
-      ? { ...dto, password: await bcrypt.hash(dto.password, 10) }
-      : dto;
-
-    const user = await this.userRepository.update(id, updatedData);
+    const user = await this.userRepository.update(id, dto);
     if ('userConflict' in user) {
       throw new ConflictException('Login or email alredy exist');
     }
     await this.invalidateListCache(id);
 
     return user;
+  }
+
+  async updatePassword(
+    userId: string,
+    dto: UserUpdatePasswordDto,
+  ): Promise<UserResponse> {
+    const { oldPassword, newPassword } = dto;
+
+    if (oldPassword === newPassword) {
+      throw new BadRequestException(
+        'The new password must be different from the old one',
+      );
+    }
+
+    const user = await this.findByIdWithPassword(userId);
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const verifyPassword = await bcrypt.compare(oldPassword, user.password);
+
+    if (!verifyPassword) {
+      this.logger.warn(
+        { userId: user.id },
+        '[Password update]: Failed update user password',
+      );
+      throw new BadRequestException('The password does not match');
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    const updatedUser = await this.userRepository.updatePassword(
+      userId,
+      user.password,
+      hashedPassword,
+    );
+
+    if (!updatedUser) {
+      throw new ConflictException(
+        'Password change could not be completed. Reload and try again',
+      );
+    }
+    await this.invalidateListCache(userId);
+
+    this.logger.log(
+      { userId: user.id },
+      '[Password update]: Update user password',
+    );
+    return updatedUser;
   }
 
   async avatarUpload(

@@ -163,6 +163,23 @@ export class UserRepository {
     return user;
   }
 
+  async findByIdWithPassword(
+    id: string,
+  ): Promise<UserResponseWithPassword | null> {
+    const user = await this.prismaService.user.findUnique({
+      where: { id, deletedAt: null },
+      include: {
+        avatars: {
+          where: {
+            deletedAt: null,
+          },
+        },
+      },
+    });
+
+    return user;
+  }
+
   async softDelete(id: string): Promise<void> {
     await this.prismaService.user.update({
       where: { id },
@@ -186,7 +203,6 @@ export class UserRepository {
           login: dto.login,
           email: dto.email,
           aboutDescription: dto.aboutDescription,
-          password: dto.password,
           age: dto.age,
         },
         include: {
@@ -196,6 +212,24 @@ export class UserRepository {
       .catch((error: unknown) => this.throwUserWriteError(error));
 
     return user;
+  }
+
+  async updatePassword(
+    id: string,
+    oldPassword: string,
+    hashedPassword: string,
+  ): Promise<UserResponse | null> {
+    const [user] = await this.prismaService.user.updateManyAndReturn({
+      omit: {
+        password: true,
+      },
+      where: { id, deletedAt: null, password: oldPassword },
+      data: {
+        password: hashedPassword,
+      },
+    });
+
+    return user ?? null;
   }
 
   async findAvatarsByUserId({
