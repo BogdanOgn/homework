@@ -183,9 +183,12 @@ export const ApiAvatarFindAll = () => {
 
 export const ApiFindActiveUsers = () => {
   return applyDecorators(
+    AccessTokenAuthorization(),
     ApiOperation({
       summary: 'Get all active users',
     }),
+    ApiUnauthorizedResponse({ description: 'Unauthorized' }),
+    ApiBearerAuth(),
     ApiOkResponse({
       type: UsersListResponseDto,
     }),
