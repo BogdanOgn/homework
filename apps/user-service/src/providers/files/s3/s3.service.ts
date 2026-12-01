@@ -11,8 +11,8 @@ import { RemoveFilePayloadDto } from './dto/remove-file-payload.dto.js';
 import { type ConfigType } from '@nestjs/config';
 import { RemoveManyFilesPayloadDto } from './dto/remove-many-files-payload.dto.js';
 import type { IRemoveManyFilesResult } from './interfaces/remove-many-files-result.interface.js';
-import { S3Config } from '@configs/s3.config.js';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
+import { avatarCleanupConfig } from '../../../configs/avatar-cleanup.config.js';
+import { S3Config } from '../../../configs/s3.config.js';
 
 @Injectable()
 export class S3Service extends IFileService implements OnModuleDestroy {

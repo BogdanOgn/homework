@@ -6,27 +6,24 @@ import { TokenModule } from '@features/token/token.module.js';
 import { ImagesModule } from '@features/images/images.module.js';
 import { FilesModule } from '@providers/files/files.module.js';
 import { ClientsModule, Transport } from '@nestjs/microservices';
-import { NOTIFICATION_SERVICE } from '@app/common';
+import type { ConfigType } from '@nestjs/config';
+import { kafkaConfig, NOTIFICATION_SERVICE } from '@app/common';
 
 @Module({
   imports: [
-    ClientsModule.register([
+    ClientsModule.registerAsync([
       {
         name: NOTIFICATION_SERVICE,
-        transport: Transport.KAFKA,
-        options: {
-          client: {
-            clientId: 'user-service',
-            brokers: [process.env.KAFKA_BROKER ?? 'localhost:9092'],
+        inject: [kafkaConfig.KEY],
+        useFactory: ({ brokers }: ConfigType<typeof kafkaConfig>) => ({
+          transport: Transport.KAFKA,
+          options: {
+            client: { clientId: 'user-service', brokers },
+            producerOnlyMode: true,
+            producer: { idempotent: true },
+            send: { acks: -1 },
           },
-          producerOnlyMode: true,
-          producer: {
-            idempotent: true,
-          },
-          send: {
-            acks: -1,
-          },
-        },
+        }),
       },
     ]),
     TokenModule,

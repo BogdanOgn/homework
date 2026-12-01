@@ -9,13 +9,13 @@ import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions } from 'express';
 import ms, { StringValue } from 'ms';
 import { RefreshToken } from '@generated/prisma/client.js';
-import { IAccessTokenPayload, isDev } from '@app/common';
+import { accessTokenConfig, IAccessTokenPayload, isDev } from '@app/common';
+import { appConfig } from '../../configs/app.config.js';
+import { JWTConfig } from '../../configs/jwt.config.js';
 import { ITokensResponse } from './types/token.types.js';
 import { TokenRepository } from './token.repository.js';
 import { hashToken } from './utils/hash-token.util.js';
 import { randomUUID } from 'crypto';
-import { JWTConfig } from '@configs/jwt.config.js';
-import { appConfig } from '@configs/app.config.js';
 
 @Injectable()
 export class TokenService {
@@ -29,13 +29,15 @@ export class TokenService {
 
   constructor(
     @Inject(JWTConfig.KEY) jwtEnv: ConfigType<typeof JWTConfig>,
+    @Inject(accessTokenConfig.KEY)
+    accessEnv: ConfigType<typeof accessTokenConfig>,
     @Inject(appConfig.KEY) appEnv: ConfigType<typeof appConfig>,
     private readonly jwtService: JwtService,
     private readonly tokenRepository: TokenRepository,
   ) {
     this.JWT_ACCESS_TOKEN_TTL = jwtEnv.accessTTL;
     this.JWT_REFRESH_TOKEN_TTL = jwtEnv.refreshTTL;
-    this.JWT_ACCESS_SECRET = jwtEnv.accessSecret;
+    this.JWT_ACCESS_SECRET = accessEnv.accessSecret;
     this.JWT_REFRESH_SECRET = jwtEnv.refreshSecret;
     this.COOKIE_DOMAIN = appEnv.cookieDomain;
     this.NODE = appEnv.nodeEnv;

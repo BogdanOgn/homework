@@ -8,7 +8,7 @@ import {
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@generated/prisma/client.js';
 import { type ConfigType } from '@nestjs/config';
-import { databaseConfig } from '@configs/database.config.js';
+import { postgresConfig } from '../../configs/database.config.js';
 
 @Injectable()
 export class PrismaService
@@ -18,7 +18,7 @@ export class PrismaService
   private readonly logger = new Logger(PrismaService.name);
 
   constructor(
-    @Inject(databaseConfig.KEY) config: ConfigType<typeof databaseConfig>,
+    @Inject(postgresConfig.KEY) config: ConfigType<typeof postgresConfig>,
   ) {
     const adapter = new PrismaPg({
       connectionString: config.url,

@@ -1,5 +1,6 @@
+import { accessTokenEnvSchema, kafkaEnvSchema } from '@app/common';
 import { validateCronExpression } from 'cron';
-import { StringValue } from 'ms';
+import type { StringValue } from 'ms';
 import { z } from 'zod';
 
 export const appEnvSchema = z.object({
@@ -8,25 +9,24 @@ export const appEnvSchema = z.object({
   NODE_ENV: z.string().trim().min(1),
 });
 
-export const databaseEnvSchema = z.object({
-  DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+const tokenTtl = z.custom<StringValue>(
+  (value) => typeof value === 'string' && /^[1-9]\d*[smhd]$/.test(value),
+);
+
+export const jwtEnvSchema = z.object({
+  JWT_REFRESH_SECRET: z.string().trim().min(1),
+  JWT_ACCESS_TOKEN_TTL: tokenTtl,
+  JWT_REFRESH_TOKEN_TTL: tokenTtl,
+});
+
+export const postgresEnvSchema = z.object({
+  POSTGRES_DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
 });
 
 export const redisEnvSchema = z.object({
   REDIS_HOST: z.string().trim().min(1),
-  REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6379),
   REDIS_PASSWORD: z.string().min(1),
-});
-
-export const JWTEnvShecma = z.object({
-  JWT_ACCESS_SECRET: z.string().trim().min(1),
-  JWT_REFRESH_SECRET: z.string().trim().min(1),
-  JWT_ACCESS_TOKEN_TTL: z.custom<StringValue>(
-    (value) => typeof value === 'string' && /^[1-9]\d*[smhd]$/.test(value),
-  ),
-  JWT_REFRESH_TOKEN_TTL: z.custom<StringValue>(
-    (value) => typeof value === 'string' && /^[1-9]\d*[smhd]$/.test(value),
-  ),
 });
 
 export const s3EnvSchema = z.object({
@@ -48,11 +48,17 @@ export const avatarCleanupEnvSchema = z.object({
   AVATAR_ABORT_SIGNAL_MS: z.coerce.number().int().positive(),
 });
 
-export const envConfig = z.object({
-  ...appEnvSchema.shape,
-  ...databaseEnvSchema.shape,
-  ...redisEnvSchema.shape,
-  ...JWTEnvShecma.shape,
-  ...s3EnvSchema.shape,
-  ...avatarCleanupEnvSchema.shape,
-});
+export const envConfig = jwtEnvSchema
+  .extend({
+    ...accessTokenEnvSchema.shape,
+    ...appEnvSchema.shape,
+    ...kafkaEnvSchema.shape,
+    ...postgresEnvSchema.shape,
+    ...redisEnvSchema.shape,
+    ...s3EnvSchema.shape,
+    ...avatarCleanupEnvSchema.shape,
+  })
+  .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
+    path: ['JWT_REFRESH_SECRET'],
+    message: 'JWT refresh secret must differ from the access secret',
+  });

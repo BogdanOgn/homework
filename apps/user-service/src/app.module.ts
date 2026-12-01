@@ -17,14 +17,14 @@ import { Keyv } from 'keyv';
 import { AvatarCleanupModule } from './features/avatar-cleanup/avatar-cleanup.module.js';
 import { randomUUID } from 'crypto';
 import { json, urlencoded, type Request, type Response } from 'express';
-import { AppLoggerModule } from '@app/common';
-import { envConfig } from '@configs/env.schema.js';
-import { appConfig } from '@configs/app.config.js';
-import { databaseConfig } from '@configs/database.config.js';
-import { redisConfig } from '@configs/redis.config.js';
-import { JWTConfig } from '@configs/jwt.config.js';
-import { S3Config } from '@configs/s3.config.js';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
+import { accessTokenConfig, AppLoggerModule, kafkaConfig } from '@app/common';
+import { appConfig } from './configs/app.config.js';
+import { envConfig } from './configs/env.schema.js';
+import { JWTConfig } from './configs/jwt.config.js';
+import { postgresConfig } from './configs/database.config.js';
+import { S3Config } from './configs/s3.config.js';
+import { avatarCleanupConfig } from './configs/avatar-cleanup.config.js';
+import { redisConfig } from './configs/redis.config.js';
 
 @Module({
   imports: [
@@ -33,9 +33,11 @@ import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
       validate: (env: Record<string, unknown>) => envConfig.parse(env),
       load: [
         appConfig,
-        databaseConfig,
+        postgresConfig,
         redisConfig,
         JWTConfig,
+        accessTokenConfig,
+        kafkaConfig,
         S3Config,
         avatarCleanupConfig,
       ],
@@ -51,8 +53,8 @@ import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
         stores: [
           new Keyv({
             store: new KeyvRedis({
-              url: `redis://${host || 'localhost'}:${port || 6379}`,
-              password: password,
+              url: `redis://${host}:${port}`,
+              password,
             }),
           }),
         ],

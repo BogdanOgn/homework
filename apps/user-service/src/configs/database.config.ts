@@ -1,9 +1,9 @@
 import { registerAs } from '@nestjs/config';
-import { databaseEnvSchema } from './env.schema.js';
+import { postgresEnvSchema } from './env.schema.js';
 
-export const databaseConfig = registerAs('database', () => {
-  const env = databaseEnvSchema.parse(process.env);
+export const postgresConfig = registerAs('postgres', () => {
+  const env = postgresEnvSchema.parse(process.env);
   return {
-    url: env.DATABASE_URL,
+    url: env.POSTGRES_DATABASE_URL,
   };
 });

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 import { BalanceTransaction, Prisma } from '@generated/prisma/client.js';
 import { UserRepository } from './user.repository.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { avatarCleanupConfig } from '../../configs/avatar-cleanup.config.js';
 
 const senderId = 'fe46a3d6-7f2a-41d4-b008-e7b8265c7de8';
 const recipientId = '0b7c1f52-3a4e-4d8b-9c61-2f5e8a9d4b17';

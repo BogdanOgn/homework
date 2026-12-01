@@ -7,10 +7,10 @@ import ms, { type StringValue } from 'ms';
 import type { RefreshToken } from '@generated/prisma/client.js';
 import { TokenRepository } from './token.repository.js';
 import { hashToken } from './utils/hash-token.util.js';
-import { IAccessTokenPayload, Role } from '@app/common';
+import { accessTokenConfig, IAccessTokenPayload, Role } from '@app/common';
+import { appConfig } from '../../configs/app.config.js';
+import { JWTConfig } from '../../configs/jwt.config.js';
 import type { ConfigType } from '@nestjs/config';
-import { appConfig } from '@configs/app.config.js';
-import { JWTConfig } from '@configs/jwt.config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -29,8 +29,11 @@ const REFRESH_TTL: StringValue = '7d';
 const jwtSettings: ConfigType<typeof JWTConfig> = {
   accessTTL: ACCESS_TTL,
   refreshTTL: REFRESH_TTL,
-  accessSecret: 'access-secret',
   refreshSecret: 'refresh-secret',
+};
+
+const accessSettings: ConfigType<typeof accessTokenConfig> = {
+  accessSecret: 'access-secret',
 };
 
 const storedToken: RefreshToken = {
@@ -76,6 +79,10 @@ describe('TokenService', () => {
         {
           provide: JWTConfig.KEY,
           useValue: jwtSettings,
+        },
+        {
+          provide: accessTokenConfig.KEY,
+          useValue: accessSettings,
         },
         {
           provide: appConfig.KEY,
@@ -188,7 +195,7 @@ describe('TokenService', () => {
       );
 
       expect(jwtService.signAsync).toHaveBeenNthCalledWith(1, tokenPayload, {
-        secret: jwtSettings.accessSecret,
+        secret: accessSettings.accessSecret,
         expiresIn: ACCESS_TTL,
       });
 

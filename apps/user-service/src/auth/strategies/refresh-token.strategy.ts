@@ -6,7 +6,7 @@ import { Request } from 'express';
 import { RefreshAuthorizedUser } from '@features/user/types/user.types.js';
 import { TokenService } from '@features/token/token.service.js';
 import { UserService } from '@features/user/user.service.js';
-import { JWTConfig } from '@configs/jwt.config.js';
+import { JWTConfig } from '../../configs/jwt.config.js';
 
 const extractRefreshToken = (req: Request): string | null => {
   const cookies = req.cookies as Record<string, string | undefined> | undefined;

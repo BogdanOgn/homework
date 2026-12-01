@@ -8,3 +8,4 @@ export * from './module/index.js';
 export * from './docs/index.js';
 export * from './services/index.js';
 export * from './strategies/index.js';
+export * from './configs/index.js';

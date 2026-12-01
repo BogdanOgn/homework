@@ -7,7 +7,7 @@ import { Queue } from 'bullmq';
 import { RemovedAvatarsResponse } from './types/avatar.types.js';
 import { type ConfigType } from '@nestjs/config';
 import { CronJob } from 'cron';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
+import { avatarCleanupConfig } from '../../configs/avatar-cleanup.config.js';
 
 @Injectable()
 export class AvatarCleanupService {

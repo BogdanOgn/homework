@@ -1,5 +1,5 @@
+import { S3Config } from '../../../../configs/s3.config.js';
 import * as AWS from '@aws-sdk/client-s3';
-import { S3Config } from '@configs/s3.config.js';
 
 import { type ConfigType } from '@nestjs/config';
 

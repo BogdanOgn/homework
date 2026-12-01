@@ -5,14 +5,15 @@ import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import cookieParser from 'cookie-parser';
 import { HttpExceptionFilter, setupSwagger } from '@app/common';
+import { appConfig } from './configs/app.config.js';
 import { ConfigType } from '@nestjs/config';
-import { appConfig } from '@configs/app.config.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
     bodyParser: false,
   });
+  const { port } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
   app.useLogger(app.get(Logger));
   app.use(cookieParser());
@@ -35,7 +36,6 @@ async function bootstrap() {
   });
   app.enableShutdownHooks();
 
-  const { port } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
   await app.listen(port);
 }
 await bootstrap();

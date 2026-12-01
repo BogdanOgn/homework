@@ -1,19 +1,23 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { NotificationServiceModule } from './notification-service.module.js';
-import { setupSwagger } from '@app/common';
+import { kafkaConfig, setupSwagger } from '@app/common';
 import { ValidationPipe } from '@nestjs/common';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import type { ConfigType } from '@nestjs/config';
+import { appConfig } from './configs/app.config.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(NotificationServiceModule);
+  const { brokers } = app.get<ConfigType<typeof kafkaConfig>>(kafkaConfig.KEY);
+  const { port } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.KAFKA,
     options: {
       client: {
         clientId: 'notification-service',
-        brokers: [process.env.KAFKA_BROKER ?? 'localhost:9092'],
+        brokers,
       },
       consumer: { groupId: 'notification-consumer' },
       run: {
@@ -36,6 +40,6 @@ async function bootstrap() {
     tags: [{ name: 'Notification', description: 'Notification operations' }],
   });
   await app.startAllMicroservices();
-  await app.listen(process.env.NOTIFICATION_SERVICE_PORT ?? 3001);
+  await app.listen(port);
 }
 await bootstrap();

@@ -27,7 +27,7 @@ import {
   AVATAR_UPLOAD_MAX_RETRY,
 } from './constants/max-retry.constant.js';
 import { transactionWithRetry } from '../../common/helpers/transaction-with-retry.helper.js';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
+import { avatarCleanupConfig } from '../../configs/avatar-cleanup.config.js';
 
 class TransferRecipientNotFoundError extends Error {}
 
