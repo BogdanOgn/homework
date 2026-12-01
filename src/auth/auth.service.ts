@@ -6,7 +6,6 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { RegisterUserDto } from './dto/register-user.dto.js';
-import * as bcrypt from 'bcrypt';
 import { LoginUserDto } from './dto/login-user.dto.js';
 import { UserService } from '@features/user/user.service.js';
 import { UserResponse } from '@features/user/types/user.types.js';
@@ -16,6 +15,7 @@ import {
   ITokensResponse,
 } from '@features/token/types/token.types.js';
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
+import { bcryptCompare, bcryptHash } from '@common/helpers/bcrypt.js';
 
 @Injectable()
 export class AuthService {
@@ -44,7 +44,7 @@ export class AuthService {
       throw new ConflictException('User with this username already existing');
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcryptHash(password);
 
     const userRegisterData = { ...dto, password: hashedPassword };
 
@@ -68,7 +68,7 @@ export class AuthService {
       throw new UnauthorizedException('Incorrect credentials');
     }
 
-    const verifyPassword = await bcrypt.compare(password, user.password);
+    const verifyPassword = await bcryptCompare(password, user.password);
 
     if (!verifyPassword) {
       this.logger.warn({ userId: user.id }, '[Login]: Failed user login');

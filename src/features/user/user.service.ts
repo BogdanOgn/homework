@@ -23,7 +23,6 @@ import type {
 import { UsersFiltersDto } from './dto/users-filters.dto.js';
 import { UsersListResponseDto } from './dto/users-list-response.dto.js';
 import { UserUpdateDto } from './dto/user-update.dto.js';
-import * as bcrypt from 'bcrypt';
 import { IUploadedMulterFile } from '@providers/files/s3/interfaces/upload-file.interface.js';
 import { ImagesService } from '@features/images/images.service.js';
 import { FOLDERS } from '@features/images/enums/folder.enum.js';
@@ -34,6 +33,7 @@ import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfe
 import { UserBalanceTransferHistoryListResponseDto } from './dto/user-balance-transfer-history-list-response.dto.js';
 import { randomUUID } from 'crypto';
 import { UserUpdatePasswordDto } from './dto/user-update-password.dto.js';
+import { bcryptCompare, bcryptHash } from '@common/helpers/bcrypt.js';
 
 @Injectable()
 export class UserService {
@@ -137,7 +137,7 @@ export class UserService {
       throw new NotFoundException('User not found');
     }
 
-    const verifyPassword = await bcrypt.compare(oldPassword, user.password);
+    const verifyPassword = await bcryptCompare(oldPassword, user.password);
 
     if (!verifyPassword) {
       this.logger.warn(
@@ -147,7 +147,7 @@ export class UserService {
       throw new BadRequestException('The password does not match');
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const hashedPassword = await bcryptHash(newPassword);
 
     const updatedUser = await this.userRepository.updatePassword(
       userId,
