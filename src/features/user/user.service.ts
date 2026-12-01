@@ -22,7 +22,6 @@ import type {
 } from './types/user.types.js';
 import { UsersFiltersDto } from './dto/users-filters.dto.js';
 import { UsersListResponseDto } from './dto/users-list-response.dto.js';
-import { TokenService } from '@features/token/token.service.js';
 import { UserUpdateDto } from './dto/user-update.dto.js';
 import * as bcrypt from 'bcrypt';
 import { IUploadedMulterFile } from '@providers/files/s3/interfaces/upload-file.interface.js';
@@ -44,7 +43,6 @@ export class UserService {
   constructor(
     @Inject(CACHE_MANAGER) private cache: Cache,
     private readonly userRepository: UserRepository,
-    private readonly tokenService: TokenService,
     private readonly imagesService: ImagesService,
   ) {}
 
@@ -105,8 +103,7 @@ export class UserService {
   }
 
   async softDelete(id: string): Promise<string> {
-    await this.userRepository.softDelete(id);
-    await this.tokenService.deleteManyByUserId(id);
+    await this.userRepository.softDeletewithToken(id);
     await this.invalidateListCache(id);
 
     return 'OK';

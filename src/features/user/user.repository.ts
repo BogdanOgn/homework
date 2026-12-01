@@ -180,12 +180,17 @@ export class UserRepository {
     return user;
   }
 
-  async softDelete(id: string): Promise<void> {
-    await this.prismaService.user.update({
-      where: { id },
-      data: {
-        deletedAt: new Date(),
-      },
+  async softDeletewithToken(id: string): Promise<void> {
+    await this.prismaService.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: {
+          deletedAt: new Date(),
+        },
+      });
+      await tx.refreshToken.deleteMany({
+        where: { userId: id },
+      });
     });
   }
 
