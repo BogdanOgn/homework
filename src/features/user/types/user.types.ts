@@ -7,7 +7,7 @@ export interface ICreateUserData {
   email: string;
   password: string;
   age: number;
-  aboutDescription?: string;
+  aboutDescription?: string | null;
 }
 
 export interface IBalanceTransferResponse {

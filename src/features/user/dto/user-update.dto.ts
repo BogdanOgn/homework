@@ -3,11 +3,13 @@ import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
   MaxLength,
   Min,
+  MinLength,
   ValidateIf,
 } from 'class-validator';
 
@@ -17,7 +19,13 @@ export class UserUpdateDto {
     default: 'user',
   })
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  @MinLength(2)
   login?: string;
 
   @ApiPropertyOptional({
@@ -25,6 +33,9 @@ export class UserUpdateDto {
     default: 'user@gmail.com',
   })
   @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsEmail()
   email?: string;
 
@@ -34,7 +45,7 @@ export class UserUpdateDto {
       'Lorem ipsum dolor sit amet consectetur adipisicing elit. Illo, voluptas reprehenderit assumenda quidem labore deserunt!',
   })
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
+    typeof value === 'string' && value.trim().length === 0 ? null : value,
   )
   @IsOptional()
   @IsString()
