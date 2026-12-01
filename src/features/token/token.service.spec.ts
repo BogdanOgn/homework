@@ -8,7 +8,9 @@ import type { RefreshToken } from '@generated/prisma/client.js';
 import { TokenRepository } from './token.repository.js';
 import { hashToken } from './utils/hash-token.util.js';
 import { ITokenPayload } from './types/token.types.js';
-import { ConfigService } from '@nestjs/config';
+import type { ConfigType } from '@nestjs/config';
+import { appConfig } from '@configs/app.config.js';
+import { JWTConfig } from '@configs/jwt.config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -24,12 +26,11 @@ const userId = 'fe46a3d6-7f2a-41d4-b008-e7b8265c7de8';
 const ACCESS_TTL: StringValue = '1h';
 const REFRESH_TTL: StringValue = '7d';
 
-const fakeEnv: Record<string, string> = {
-  JWT_ACCESS_TOKEN_TTL: ACCESS_TTL,
-  JWT_REFRESH_TOKEN_TTL: REFRESH_TTL,
-  JWT_ACCESS_SECRET: 'access-secret',
-  JWT_REFRESH_SECRET: 'refresh-secret',
-  COOKIE_DOMAIN: 'localhost',
+const jwtSettings: ConfigType<typeof JWTConfig> = {
+  accessTTL: ACCESS_TTL,
+  refreshTTL: REFRESH_TTL,
+  accessSecret: 'access-secret',
+  refreshSecret: 'refresh-secret',
 };
 
 const storedToken: RefreshToken = {
@@ -72,10 +73,12 @@ describe('TokenService', () => {
       providers: [
         TokenService,
         {
-          provide: ConfigService,
-          useValue: {
-            getOrThrow: vi.fn((key: string) => fakeEnv[key]),
-          },
+          provide: JWTConfig.KEY,
+          useValue: jwtSettings,
+        },
+        {
+          provide: appConfig.KEY,
+          useValue: { port: 3000, cookieDomain: 'localhost', nodeEnv: 'dev' },
         },
         {
           provide: JwtService,
@@ -137,7 +140,7 @@ describe('TokenService', () => {
       ).rejects.toThrow(UnauthorizedException);
 
       expect(jwtService.verifyAsync).toHaveBeenCalledWith(refreshToken, {
-        secret: fakeEnv.JWT_REFRESH_SECRET,
+        secret: jwtSettings.refreshSecret,
       });
 
       expect(tokenRepository.deleteManyByToken).not.toHaveBeenCalled();
@@ -157,7 +160,7 @@ describe('TokenService', () => {
       );
 
       expect(jwtService.verifyAsync).toHaveBeenCalledWith(refreshToken, {
-        secret: fakeEnv.JWT_REFRESH_SECRET,
+        secret: jwtSettings.refreshSecret,
       });
 
       expect(tokenRepository.deleteManyByToken).not.toHaveBeenCalled();
@@ -184,7 +187,7 @@ describe('TokenService', () => {
       );
 
       expect(jwtService.signAsync).toHaveBeenNthCalledWith(1, tokenPayload, {
-        secret: fakeEnv.JWT_ACCESS_SECRET,
+        secret: jwtSettings.accessSecret,
         expiresIn: ACCESS_TTL,
       });
 
@@ -192,7 +195,7 @@ describe('TokenService', () => {
         2,
         { ...tokenPayload, jti: expect.any(String) as string },
         {
-          secret: fakeEnv.JWT_REFRESH_SECRET,
+          secret: jwtSettings.refreshSecret,
           expiresIn: REFRESH_TTL,
         },
       );

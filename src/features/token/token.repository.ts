@@ -28,6 +28,21 @@ export class TokenRepository {
     });
   }
 
+  async rotate(oldHash: string, next: ICreateToken): Promise<boolean> {
+    return this.prismaService.$transaction(async (tx) => {
+      const { count } = await tx.refreshToken.deleteMany({
+        where: {
+          token: oldHash,
+          userId: next.userId,
+          expiresAt: { gt: new Date() },
+        },
+      });
+      if (count !== 1) return false;
+      await tx.refreshToken.create({ data: next });
+      return true;
+    });
+  }
+
   async deleteManyByToken(token: string): Promise<void> {
     await this.prismaService.refreshToken.deleteMany({
       where: { token },

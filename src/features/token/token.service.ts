@@ -1,5 +1,10 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { type ConfigType } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions } from 'express';
 import ms, { StringValue } from 'ms';
@@ -9,6 +14,8 @@ import { ITokenPayload, ITokensResponse } from './types/token.types.js';
 import { TokenRepository } from './token.repository.js';
 import { hashToken } from './utils/hash-token.util.js';
 import { randomUUID } from 'crypto';
+import { JWTConfig } from '@configs/jwt.config.js';
+import { appConfig } from '@configs/app.config.js';
 
 @Injectable()
 export class TokenService {
@@ -18,43 +25,42 @@ export class TokenService {
   private readonly JWT_ACCESS_SECRET: string;
   private readonly JWT_REFRESH_SECRET: string;
   private readonly COOKIE_DOMAIN: string;
+  private readonly NODE: string;
 
   constructor(
-    private readonly configService: ConfigService,
+    @Inject(JWTConfig.KEY) jwtEnv: ConfigType<typeof JWTConfig>,
+    @Inject(appConfig.KEY) appEnv: ConfigType<typeof appConfig>,
     private readonly jwtService: JwtService,
     private readonly tokenRepository: TokenRepository,
   ) {
-    this.JWT_ACCESS_TOKEN_TTL = configService.getOrThrow<StringValue>(
-      'JWT_ACCESS_TOKEN_TTL',
-    );
-    this.JWT_REFRESH_TOKEN_TTL = configService.getOrThrow<StringValue>(
-      'JWT_REFRESH_TOKEN_TTL',
-    );
-    this.JWT_ACCESS_SECRET =
-      configService.getOrThrow<string>('JWT_ACCESS_SECRET');
-    this.JWT_REFRESH_SECRET =
-      configService.getOrThrow<string>('JWT_REFRESH_SECRET');
-    this.COOKIE_DOMAIN = configService.getOrThrow<string>('COOKIE_DOMAIN');
+    this.JWT_ACCESS_TOKEN_TTL = jwtEnv.accessTTL;
+    this.JWT_REFRESH_TOKEN_TTL = jwtEnv.refreshTTL;
+    this.JWT_ACCESS_SECRET = jwtEnv.accessSecret;
+    this.JWT_REFRESH_SECRET = jwtEnv.refreshSecret;
+    this.COOKIE_DOMAIN = appEnv.cookieDomain;
+    this.NODE = appEnv.nodeEnv;
+  }
+
+  async rotateTokens(user: ITokenPayload, oldToken: string) {
+    const pair = await this.signPair(user);
+    const expiresAt = new Date(Date.now() + ms(this.JWT_REFRESH_TOKEN_TTL));
+    const rotated = await this.tokenRepository.rotate(hashToken(oldToken), {
+      token: hashToken(pair.refreshToken),
+      userId: user.id,
+      expiresAt,
+    });
+
+    if (!rotated) {
+      throw new UnauthorizedException('Session has been expired');
+    }
+
+    return pair;
   }
 
   async generateTokens(payload: ITokenPayload): Promise<ITokensResponse> {
-    const { id, login, email } = payload;
+    const { id } = payload;
 
-    const tokenPayload = { id, login, email };
-
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(tokenPayload, {
-        secret: this.JWT_ACCESS_SECRET,
-        expiresIn: this.JWT_ACCESS_TOKEN_TTL,
-      }),
-      this.jwtService.signAsync(
-        { ...tokenPayload, jti: randomUUID() },
-        {
-          secret: this.JWT_REFRESH_SECRET,
-          expiresIn: this.JWT_REFRESH_TOKEN_TTL,
-        },
-      ),
-    ]);
+    const { accessToken, refreshToken } = await this.signPair(payload);
 
     await this.tokenRepository.create({
       token: hashToken(refreshToken),
@@ -117,8 +123,29 @@ export class TokenService {
       httpOnly: true,
       domain: this.COOKIE_DOMAIN,
       maxAge: ms(this.JWT_REFRESH_TOKEN_TTL),
-      secure: !isDev(this.configService),
-      sameSite: isDev(this.configService) ? 'lax' : 'none',
+      secure: !isDev(this.NODE),
+      sameSite: isDev(this.NODE) ? 'lax' : 'none',
     };
+  }
+
+  private async signPair(payload: ITokenPayload): Promise<ITokensResponse> {
+    const { id, login, email } = payload;
+    const tokenPayload = { id, login, email };
+
+    const [accessToken, refreshToken] = await Promise.all([
+      this.jwtService.signAsync(tokenPayload, {
+        secret: this.JWT_ACCESS_SECRET,
+        expiresIn: this.JWT_ACCESS_TOKEN_TTL,
+      }),
+      this.jwtService.signAsync(
+        { ...tokenPayload, jti: randomUUID() },
+        {
+          secret: this.JWT_REFRESH_SECRET,
+          expiresIn: this.JWT_REFRESH_TOKEN_TTL,
+        },
+      ),
+    ]);
+
+    return { accessToken, refreshToken };
   }
 }

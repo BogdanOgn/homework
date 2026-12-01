@@ -1,11 +1,11 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { RegisterUserDto } from './dto/register-user.dto.js';
-import * as bcrypt from 'bcrypt';
 import { LoginUserDto } from './dto/login-user.dto.js';
 import { UserService } from '@features/user/user.service.js';
 import { UserResponse } from '@features/user/types/user.types.js';
@@ -14,11 +14,14 @@ import {
   ITokenPayload,
   ITokensResponse,
 } from '@features/token/types/token.types.js';
+import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
+import { bcryptCompare, bcryptHash } from '@common/helpers/bcrypt.js';
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger('AuthService');
   constructor(
+    @Inject(CACHE_MANAGER) private cache: Cache,
     private readonly userService: UserService,
     private readonly tokenService: TokenService,
   ) {}
@@ -41,7 +44,7 @@ export class AuthService {
       throw new ConflictException('User with this username already existing');
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcryptHash(password);
 
     const userRegisterData = { ...dto, password: hashedPassword };
 
@@ -49,6 +52,8 @@ export class AuthService {
 
     const { accessToken, refreshToken } =
       await this.tokenService.generateTokens(user);
+
+    this.logger.log({ email }, '[Register]: Register user');
 
     return { accessToken: accessToken, refreshToken: refreshToken };
   }
@@ -59,14 +64,14 @@ export class AuthService {
     const user = await this.userService.findByLoginWithPassword(login);
 
     if (!user) {
-      this.logger.warn(`[Login]: Failed user login for login - '${login}'`);
+      this.logger.warn({ login }, '[Login]: Failed user login');
       throw new UnauthorizedException('Incorrect credentials');
     }
 
-    const verifyPassword = await bcrypt.compare(password, user.password);
+    const verifyPassword = await bcryptCompare(password, user.password);
 
     if (!verifyPassword) {
-      this.logger.log(`[Login]: Failed user login - ${user.id}`);
+      this.logger.warn({ userId: user.id }, '[Login]: Failed user login');
       throw new UnauthorizedException('Incorrect credentials');
     }
 
@@ -75,38 +80,55 @@ export class AuthService {
     const { accessToken, refreshToken } =
       await this.tokenService.generateTokens(user);
 
+    this.logger.log({ login }, '[Login]: Login user');
+
     return { accessToken: accessToken, refreshToken: refreshToken };
   }
 
   async logout(token: string): Promise<string> {
+    const { id } = await this.tokenService.validateRefreshToken(token);
+
+    await this.cache.del(`user:${id}`);
+
     await this.tokenService.deleteManyByToken(token);
     return 'OK';
   }
 
   async logoutAll(userId: string): Promise<string> {
     await this.tokenService.deleteManyByUserId(userId);
+
+    await this.cache.del(`user:${userId}`);
+
     return 'OK';
   }
 
   async refresh(user: ITokenPayload, token: string): Promise<ITokensResponse> {
-    await this.tokenService.deleteManyByToken(token);
-
-    const { accessToken, refreshToken } =
-      await this.tokenService.generateTokens(user);
-
-    return { accessToken: accessToken, refreshToken: refreshToken };
+    return this.tokenService.rotateTokens(user, token);
   }
 
   async validate(id: string): Promise<UserResponse> {
+    const cacheKey = `user:${id}`;
+
     const user = await this.userService.findById(id);
 
-    if (!user) {
+    if (user) {
+      const cached = await this.cache.get<UserResponse>(cacheKey);
+
+      if (cached) {
+        this.logger.log(`[Cache Hit]: ${cacheKey}`);
+        return cached;
+      } else {
+        await this.cache.set(cacheKey, user, 30000);
+
+        this.logger.log(`[Cache Miss]: ${cacheKey}`);
+        return user;
+      }
+    } else {
       this.logger.warn(
-        `[Мalidate]: Failed user validate, user not found - ${id}`,
+        { userId: id },
+        '[Validate]: Failed user validate, user not found',
       );
       throw new UnauthorizedException('User not found');
     }
-
-    return user;
   }
 }
