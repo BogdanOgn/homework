@@ -66,9 +66,23 @@ services:
       - '6379:6379'
     restart: unless-stopped
 
+  mongo:
+    image: mongo:7.0
+    container_name: notification-mongo
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    networks: [app_network]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+
 networks:
   app_network: {}
 
 volumes:
   minio_storage:
   postgres_data:
+  mongo_data:
