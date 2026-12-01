@@ -13,8 +13,8 @@
     "start:dev:notification": "nest start notification-service --watch",
     "start:debug:user": "nest start user-service --watch --debug 9229",
     "start:debug:notification": "nest start notification-service --watch --debug 9230",
-    "start:prod:user": "node dist/apps/user-service/main.js",
-    "start:prod:notification": "node dist/apps/notification-service/main.js",
+    "start:prod:user": "node dist/apps/user-service/apps/user-service/src/main.js",
+    "start:prod:notification": "node dist/apps/notification-service/apps/notification-service/src/main.js",
     "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\"",
     "lint": "eslint \"{apps,libs,test}/**/*.ts\" --fix",
     "test": "vitest run",
@@ -66,7 +66,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.4",
-    "uuid": "^14.0.2"
+    "uuid": "^14.0.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.2",

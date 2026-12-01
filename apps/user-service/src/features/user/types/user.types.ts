@@ -1,18 +1,19 @@
 import { Avatar, BalanceTransaction, User } from '@generated/prisma/client.js';
+import { UserAvatarFilters } from '../dto/user-avatar-filters.dto.js';
 
 export interface ICreateUserData {
   login: string;
   email: string;
   password: string;
   age: number;
-  aboutDescription?: string;
+  aboutDescription?: string | null;
 }
 
 export type BalanceTransfer = BalanceTransaction;
 
 export interface IBalanceTransferClientResponse {
-  oldBalance: number;
-  newBalance: number;
+  oldBalance: string;
+  newBalance: string;
   senderLogin: string;
   recipientLogin: string;
 }
@@ -27,7 +28,7 @@ export type PublicUserResponseWithAvatars = PublicUserResponse & {
 
 export type UserResponse = Omit<User, 'password'>;
 
-export type PublicUserResponse = Omit<UserResponse, 'role'>;
+export type PublicUserResponse = Omit<UserResponse, 'role' | 'balance'>;
 
 export type UserResponseWithPassword = User;
 
@@ -37,6 +38,24 @@ export type RefreshAuthorizedUser = UserResponse & { refreshToken: string };
 
 export type RequestUser = AuthorizedUser & { refreshToken?: string };
 
-export type deletedAvatarPaths = { Key: string; id: string };
+export type deletedAvatarPaths = {
+  Key: string;
+  id: string;
+  cleanupStartedAt: Date;
+};
 
-export type UserBalanceTransferHistoryResponse = BalanceTransaction;
+export type findAllAvatarsProps = {
+  userId: string;
+  currentUserId?: string;
+  filters?: UserAvatarFilters;
+};
+
+type HistoryMoneyField =
+  'senderOldBalance' | 'senderNewBalance' | 'sendedBalance';
+
+export type UserBalanceTransferHistoryResponse = Omit<
+  BalanceTransaction,
+  'idempotencyKey' | HistoryMoneyField
+> & { sendedBalance: string } & Partial<
+    Record<Exclude<HistoryMoneyField, 'sendedBalance'>, string>
+  >;

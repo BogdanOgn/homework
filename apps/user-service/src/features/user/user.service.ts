@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   Inject,
   Injectable,
@@ -14,21 +15,18 @@ import type {
   deletedAvatarPaths,
   IBalanceTransferClientResponse,
   BalanceTransfer,
+  findAllAvatarsProps,
   ICreateUserData,
-  UpdateUserData,
   UserResponse,
   UserResponseWithPassword,
   UserUploadAvatarResponse,
 } from './types/user.types.js';
 import { UsersFiltersDto } from './dto/users-filters.dto.js';
 import { UsersListResponseDto } from './dto/users-list-response.dto.js';
-import { TokenService } from '@features/token/token.service.js';
 import { UserUpdateDto } from './dto/user-update.dto.js';
-import * as bcrypt from 'bcrypt';
 import { IUploadedMulterFile } from '@providers/files/s3/interfaces/upload-file.interface.js';
 import { ImagesService } from '@features/images/images.service.js';
 import { FOLDERS } from '@features/images/enums/folder.enum.js';
-import { UserAvatarFilters } from './dto/user-avatar-filters.dto.js';
 import { UserActiveFiltersDto } from './dto/user-active-filters.dto.js';
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
 import { UserBalanceTransferDto } from './dto/user-balance-transfer.dto.js';
@@ -36,7 +34,13 @@ import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfe
 import { UserBalanceTransferHistoryListResponseDto } from './dto/user-balance-transfer-history-list-response.dto.js';
 import { randomUUID } from 'crypto';
 import { ClientKafka } from '@nestjs/microservices';
-import { ITransferNotification, NOTIFICATION_SERVICE } from '@app/common';
+import {
+  BALANCE_CREATED_TOPIC,
+  ITransferNotification,
+  NOTIFICATION_SERVICE,
+} from '@app/common';
+import { UserUpdatePasswordDto } from './dto/user-update-password.dto.js';
+import { bcryptCompare, bcryptHash } from '@common/helpers/bcrypt.js';
 
 @Injectable()
 export class UserService {
@@ -47,12 +51,14 @@ export class UserService {
     @Inject(CACHE_MANAGER) private cache: Cache,
     @Inject(NOTIFICATION_SERVICE) private notificationClient: ClientKafka,
     private readonly userRepository: UserRepository,
-    private readonly tokenService: TokenService,
     private readonly imagesService: ImagesService,
   ) {}
 
   async create(dto: ICreateUserData): Promise<UserResponse> {
     const user = await this.userRepository.create(dto);
+    if ('userConflict' in user) {
+      throw new ConflictException('Login or email alredy exist');
+    }
     await this.invalidateListCache();
 
     return user;
@@ -98,30 +104,87 @@ export class UserService {
     return await this.userRepository.findById(id);
   }
 
+  async findByIdWithPassword(
+    id: string,
+  ): Promise<UserResponseWithPassword | null> {
+    return await this.userRepository.findByIdWithPassword(id);
+  }
+
   async softDelete(id: string): Promise<string> {
-    await this.userRepository.softDelete(id);
-    await this.tokenService.deleteManyByUserId(id);
+    await this.userRepository.softDeletewithToken(id);
     await this.invalidateListCache(id);
 
     return 'OK';
   }
 
   async update(id: string, dto: UserUpdateDto): Promise<UserResponse> {
-    const updatedData: UpdateUserData = dto.password
-      ? { ...dto, password: await bcrypt.hash(dto.password, 10) }
-      : dto;
-
-    const user = await this.userRepository.update(id, updatedData);
+    const user = await this.userRepository.update(id, dto);
+    if ('userConflict' in user) {
+      throw new ConflictException('Login or email alredy exist');
+    }
     await this.invalidateListCache(id);
 
     return user;
+  }
+
+  async updatePassword(
+    userId: string,
+    dto: UserUpdatePasswordDto,
+  ): Promise<UserResponse> {
+    const { oldPassword, newPassword } = dto;
+
+    if (oldPassword === newPassword) {
+      throw new BadRequestException(
+        'The new password must be different from the old one',
+      );
+    }
+
+    const user = await this.findByIdWithPassword(userId);
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const verifyPassword = await bcryptCompare(oldPassword, user.password);
+
+    if (!verifyPassword) {
+      this.logger.warn(
+        { userId: user.id },
+        '[Password update]: Failed update user password',
+      );
+      throw new BadRequestException('The password does not match');
+    }
+
+    const hashedPassword = await bcryptHash(newPassword);
+
+    const updatedUser = await this.userRepository.updatePassword(
+      userId,
+      user.password,
+      hashedPassword,
+    );
+
+    if (!updatedUser) {
+      throw new ConflictException(
+        'Password change could not be completed. Reload and try again',
+      );
+    }
+    await this.invalidateListCache(userId);
+
+    this.logger.log(
+      { userId: user.id },
+      '[Password update]: Update user password',
+    );
+    return updatedUser;
   }
 
   async avatarUpload(
     file: IUploadedMulterFile,
     userId: string,
   ): Promise<UserUploadAvatarResponse> {
-    const images = await this.userRepository.findAvatarsByUserId(userId);
+    let avatar:
+      UserUploadAvatarResponse | { hasLimit: true } | { isConflict: true };
+
+    const images = await this.userRepository.findAvatarsByUserId({ userId });
 
     if (images.length >= 5) {
       throw new UnprocessableEntityException('Image upload limit exceeded');
@@ -133,7 +196,7 @@ export class UserService {
     );
 
     try {
-      const avatar = await this.userRepository.avatarUpload(userId, path);
+      avatar = await this.userRepository.avatarUpload(userId, path);
 
       if ('hasLimit' in avatar) {
         throw new UnprocessableEntityException('Image upload limit exceeded');
@@ -143,12 +206,6 @@ export class UserService {
           'Too many concurrent avatar uploads, try again later',
         );
       }
-
-      await this.invalidateListCache(userId);
-
-      this.logger.log({ userId, path }, '[Avatar Upload]: Upload avatar');
-
-      return avatar;
     } catch (error: unknown) {
       await this.imagesService.removeImage({ path });
 
@@ -161,11 +218,24 @@ export class UserService {
 
       throw new BadGatewayException('The file could not be uploaded');
     }
+
+    await this.invalidateListCache(userId);
+
+    this.logger.log({ userId, path }, '[Avatar Upload]: Upload avatar');
+
+    return avatar;
   }
 
   async avatarSoftDelete(avatarId: string, userId: string): Promise<string> {
-    await this.userRepository.avatarSoftDelete(avatarId, userId);
+    const { count } = await this.userRepository.avatarSoftDelete(
+      avatarId,
+      userId,
+    );
     await this.invalidateListCache(userId);
+
+    if (count === 0) {
+      throw new NotFoundException('There are no images to delete');
+    }
 
     return 'OK';
   }
@@ -175,13 +245,15 @@ export class UserService {
     userId: string,
   ): Promise<UserUploadAvatarResponse> {
     try {
-      const images = await this.userRepository.findAvatarsByUserId(userId);
+      const images = await this.userRepository.findAvatarsByUserId({ userId });
       if (images.length >= 5) {
         throw new UnprocessableEntityException('Image upload limit exceeded');
       }
 
-      const deletedAvatar =
-        await this.userRepository.findDeletedAvatarById(avatarId);
+      const deletedAvatar = await this.userRepository.findDeletedAvatarById(
+        avatarId,
+        userId,
+      );
 
       if (!deletedAvatar) {
         throw new NotFoundException('Deleted image not found');
@@ -200,6 +272,9 @@ export class UserService {
           'Too many concurrent avatar restore, try again later',
         );
       }
+      if ('avatarNotFound' in restoredAvatar) {
+        throw new NotFoundException('Deleted image not found');
+      }
 
       await this.invalidateListCache(userId);
 
@@ -211,11 +286,20 @@ export class UserService {
     }
   }
 
-  async avatarFindAll(
-    userId: string,
-    filters: UserAvatarFilters,
-  ): Promise<UserUploadAvatarResponse[]> {
-    return await this.userRepository.findAvatarsByUserId(userId, filters);
+  async avatarFindAll({
+    userId,
+    currentUserId,
+    filters,
+  }: findAllAvatarsProps): Promise<UserUploadAvatarResponse[]> {
+    if (userId !== currentUserId && filters?.hasDeleted) {
+      throw new ForbiddenException('Forbidden access');
+    }
+
+    return await this.userRepository.findAvatarsByUserId({
+      userId,
+      currentUserId,
+      filters,
+    });
   }
 
   async findActiveUsers(
@@ -268,40 +352,52 @@ export class UserService {
       throw new NotFoundException('Recipient User not found');
     }
 
-    const transfer = await this.userRepository.balanceTransfer(
+    const result = await this.userRepository.balanceTransfer(
       userId,
       recipientId,
       balance,
       idempotencyKey,
     );
 
-    if (!transfer) {
-      throw new ConflictException('The transaction is currently not possible');
-    }
-
-    if ('idempotencyKeyException' in transfer) {
+    if ('idempotencyKeyException' in result) {
       throw new ConflictException('Idempotency key already used');
     }
-    if ('balanceException' in transfer) {
+
+    if ('balanceException' in result) {
       throw new BadRequestException('Not enough balance');
     }
+
+    if ('senderNotFound' in result) {
+      throw new NotFoundException('Sender not found');
+    }
+
+    if ('recipientNotFound' in result) {
+      throw new NotFoundException('Recipient not found');
+    }
+
+    if ('isConflict' in result) {
+      throw new ConflictException('Retry the transfer');
+    }
+
+    const { transfer, created } = result;
+    if (!created) return this.transferResponse(transfer);
 
     await this.invalidateListCache(userId, recipientId);
 
     this.logger.log(
       { userId, recipient: recipientId },
-      '[Balance Transfer]: Transfer balanсe',
+      '[Balance Transfer]: Transfer balance',
     );
 
     const notificationEvent: ITransferNotification = {
       eventId: transfer.id,
       fromUserId: transfer.senderId,
       toUserId: transfer.recipientId,
-      amount: String(transfer.sendedBalance),
+      amount: transfer.sendedBalance.toFixed(2),
       occurredAt: transfer.createdAt.toISOString(),
     };
 
-    this.notificationClient.emit('balance_transfer_created', notificationEvent);
+    this.notificationClient.emit(BALANCE_CREATED_TOPIC, notificationEvent);
 
     return this.transferResponse(transfer);
   }
@@ -317,8 +413,11 @@ export class UserService {
     return await this.userRepository.findAllPathsDeletedAvatar(take);
   }
 
-  async clearAllDeletedAvatar(paths: string[]): Promise<void> {
-    await this.userRepository.clearAllDeletedAvatar(paths);
+  async clearAllDeletedAvatar(
+    ids: string[],
+    cleanupStartedAt: Date,
+  ): Promise<void> {
+    await this.userRepository.clearAllDeletedAvatar(ids, cleanupStartedAt);
   }
 
   private async getCacheVersion(): Promise<string> {
@@ -326,18 +425,22 @@ export class UserService {
   }
 
   private async invalidateListCache(...userIds: string[]): Promise<void> {
-    await Promise.all([
-      this.cache.set(this.LIST_VERSION, randomUUID(), 60000),
-      ...userIds.map((id) => this.cache.del(`user:${id}`)),
-    ]);
+    try {
+      await Promise.all([
+        this.cache.set(this.LIST_VERSION, randomUUID(), 60000),
+        ...userIds.map((id) => this.cache.del(`user:${id}`)),
+      ]);
+    } catch (error: unknown) {
+      this.logger.warn({ userIds, error }, 'Failed to invalidate user cache');
+    }
   }
 
   private transferResponse(
     data: BalanceTransfer,
   ): IBalanceTransferClientResponse {
     return {
-      oldBalance: +data.senderOldBalance,
-      newBalance: +data.senderNewBalance,
+      oldBalance: data.senderOldBalance.toFixed(2),
+      newBalance: data.senderNewBalance.toFixed(2),
       senderLogin: data.senderLogin,
       recipientLogin: data.recipientLogin,
     };

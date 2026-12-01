@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
+import { BALANCE_CREATED_TOPIC, NOTIFICATION_SERVICE } from '@app/common';
 import * as bcrypt from 'bcrypt';
-import { TokenService } from '@features/token/token.service.js';
 import { UserService } from './user.service.js';
 import { UserRepository } from './user.repository.js';
 import { ImagesService } from '@features/images/images.service.js';
 import { UserUpdateDto } from './dto/user-update.dto.js';
+import { UserUpdatePasswordDto } from './dto/user-update-password.dto.js';
 import type { UserResponse } from './types/user.types.js';
 import { Prisma } from '@generated/prisma/client.js';
 import { Role } from '@generated/prisma/enums.js';
@@ -31,8 +32,8 @@ const userResponse: UserResponse = {
 describe('UserService', () => {
   let userService: UserService;
   let userRepository: UserRepository;
-  let tokenService: TokenService;
   let cache: Cache;
+  const notificationClient = { emit: vi.fn() };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -40,6 +41,7 @@ describe('UserService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         UserService,
+        { provide: NOTIFICATION_SERVICE, useValue: notificationClient },
         {
           provide: CACHE_MANAGER,
           useValue: {
@@ -52,13 +54,11 @@ describe('UserService', () => {
           provide: UserRepository,
           useValue: {
             update: vi.fn(),
-            softDelete: vi.fn(),
-          },
-        },
-        {
-          provide: TokenService,
-          useValue: {
-            deleteManyByUserId: vi.fn(),
+            findById: vi.fn(),
+            findByIdWithPassword: vi.fn(),
+            updatePassword: vi.fn(),
+            softDeletewithToken: vi.fn(),
+            balanceTransfer: vi.fn(),
           },
         },
         {
@@ -70,35 +70,50 @@ describe('UserService', () => {
 
     userService = moduleRef.get(UserService);
     userRepository = moduleRef.get(UserRepository);
-    tokenService = moduleRef.get(TokenService);
     cache = moduleRef.get(CACHE_MANAGER);
   });
 
   describe('update', () => {
-    it('update user with hashed password', async () => {
-      const dto: UserUpdateDto = { login: 'new login', password: 'plain123' };
-      vi.mocked(bcrypt.hash).mockResolvedValue('hashed-password' as never);
+    it('updates the profile and invalidates its cache', async () => {
+      const dto: UserUpdateDto = { login: 'new login' };
       vi.mocked(userRepository.update).mockResolvedValue(userResponse);
 
       await expect(userService.update(userId, dto)).resolves.toBe(userResponse);
 
-      expect(bcrypt.hash).toHaveBeenCalledWith('plain123', 10);
-
-      expect(userRepository.update).toHaveBeenCalledWith(userId, {
-        login: 'new login',
-        password: 'hashed-password',
-      });
+      expect(userRepository.update).toHaveBeenCalledWith(userId, dto);
       expect(cache.del).toHaveBeenCalledWith(`user:${userId}`);
     });
+  });
 
-    it('update user without password', async () => {
-      const dto: UserUpdateDto = { login: 'new login' };
-      vi.mocked(userRepository.update).mockResolvedValue(userResponse);
+  describe('updatePassword', () => {
+    it('verifies the old password and saves the hashed new password', async () => {
+      const dto: UserUpdatePasswordDto = {
+        oldPassword: 'old-password',
+        newPassword: 'new-password',
+      };
+      const oldHash = 'hashed-old-password';
+      const newHash = 'hashed-new-password';
+      vi.mocked(userRepository.findByIdWithPassword).mockResolvedValue({
+        ...userResponse,
+        password: oldHash,
+      });
+      vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+      vi.mocked(bcrypt.hash).mockResolvedValue(newHash as never);
+      vi.mocked(userRepository.updatePassword).mockResolvedValue(userResponse);
 
-      await userService.update(userId, dto);
+      await expect(userService.updatePassword(userId, dto)).resolves.toBe(
+        userResponse,
+      );
 
-      expect(bcrypt.hash).not.toHaveBeenCalled();
-      expect(userRepository.update).toHaveBeenCalledWith(userId, dto);
+      expect(userRepository.findByIdWithPassword).toHaveBeenCalledWith(userId);
+      expect(bcrypt.compare).toHaveBeenCalledWith(dto.oldPassword, oldHash);
+      expect(bcrypt.hash).toHaveBeenCalledWith(dto.newPassword, 10);
+      expect(userRepository.updatePassword).toHaveBeenCalledWith(
+        userId,
+        oldHash,
+        newHash,
+      );
+      expect(cache.del).toHaveBeenCalledWith(`user:${userId}`);
     });
   });
 
@@ -106,9 +121,56 @@ describe('UserService', () => {
     it('soft delete user and delete all tokens', async () => {
       await expect(userService.softDelete(userId)).resolves.toBe('OK');
 
-      expect(userRepository.softDelete).toHaveBeenCalledWith(userId);
-      expect(tokenService.deleteManyByUserId).toHaveBeenCalledWith(userId);
+      expect(userRepository.softDeletewithToken).toHaveBeenCalledWith(userId);
       expect(cache.del).toHaveBeenCalledWith(`user:${userId}`);
     });
+  });
+
+  it('publishes the new transfer once and returns the same balances on replay', async () => {
+    const recipientId = '0b7c1f52-3a4e-4d8b-9c61-2f5e8a9d4b17';
+    const idempotencyKey = '6d2f8e4a-1b3c-4e5f-8a7b-9c0d1e2f3a4b';
+    const transfer = {
+      id: 'a1b2c3d4-0000-4000-8000-000000000001',
+      senderId: userId,
+      senderLogin: userResponse.login,
+      senderOldBalance: new Prisma.Decimal(100),
+      senderNewBalance: new Prisma.Decimal(50),
+      recipientId,
+      recipientLogin: 'recipient',
+      sendedBalance: new Prisma.Decimal(50),
+      idempotencyKey,
+      createdAt: new Date('2026-10-23T12:00:00.000Z'),
+    };
+    vi.mocked(userRepository.findById).mockImplementation((id) =>
+      Promise.resolve({ ...userResponse, id }),
+    );
+    vi.mocked(userRepository.balanceTransfer)
+      .mockResolvedValueOnce({ transfer, created: true })
+      .mockResolvedValueOnce({ transfer, created: false });
+
+    const dto = { recipientId, balance: 50 };
+    const first = await userService.balanceTransfer(
+      dto,
+      userId,
+      idempotencyKey,
+    );
+    const replay = await userService.balanceTransfer(
+      dto,
+      userId,
+      idempotencyKey,
+    );
+
+    expect(first).toMatchObject({ oldBalance: '100.00', newBalance: '50.00' });
+    expect(replay).toEqual(first);
+    expect(notificationClient.emit).toHaveBeenCalledExactlyOnceWith(
+      BALANCE_CREATED_TOPIC,
+      {
+        eventId: transfer.id,
+        fromUserId: userId,
+        toUserId: recipientId,
+        amount: '50.00',
+        occurredAt: transfer.createdAt.toISOString(),
+      },
+    );
   });
 });

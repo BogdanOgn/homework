@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   deletedAvatarPaths,
   BalanceTransfer,
+  findAllAvatarsProps,
   ICreateUserData,
   UpdateUserData,
   UserResponse,
@@ -16,37 +17,44 @@ import {
   SORT_BY_USERS,
 } from './enums/sort-by.enum.js';
 import { SORT_ORDER } from './enums/sort-order.enum.js';
-import { UserAvatarFilters } from './dto/user-avatar-filters.dto.js';
 import { UserActiveFiltersDto } from './dto/user-active-filters.dto.js';
 import { Prisma } from '@generated/prisma/client.js';
 import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfer-history-filters.dto.js';
 import { UserBalanceTransferHistoryListResponseDto } from './dto/user-balance-transfer-history-list-response.dto.js';
-import { ConfigService } from '@nestjs/config';
+import { type ConfigType } from '@nestjs/config';
 import {
   AVATAR_RESTORE_MAX_RETRY,
   AVATAR_UPLOAD_MAX_RETRY,
 } from './constants/max-retry.constant.js';
 import { transactionWithRetry } from '../../common/helpers/transaction-with-retry.helper.js';
+import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
+
+class TransferRecipientNotFoundError extends Error {}
 
 @Injectable()
 export class UserRepository {
-  private readonly AVATARS_DELETED_TTL: string;
+  private readonly AVATARS_DELETED_TTL: number;
+  private readonly AVATAR_CLEANUP_MS: number;
   constructor(
-    private readonly configService: ConfigService,
+    @Inject(avatarCleanupConfig.KEY)
+    avatarCleanupEnv: ConfigType<typeof avatarCleanupConfig>,
     private readonly prismaService: PrismaService,
   ) {
-    this.AVATARS_DELETED_TTL = this.configService.getOrThrow<string>(
-      'AVATARS_DELETED_TTL',
-    );
+    this.AVATARS_DELETED_TTL = avatarCleanupEnv.avatarsDeletedTtl;
+    this.AVATAR_CLEANUP_MS = avatarCleanupEnv.avatarsCleanupMs;
   }
 
-  async create(dto: ICreateUserData): Promise<UserResponse> {
-    const user = await this.prismaService.user.create({
-      omit: {
-        password: true,
-      },
-      data: dto,
-    });
+  async create(
+    dto: ICreateUserData,
+  ): Promise<UserResponse | { userConflict: true }> {
+    const user = await this.prismaService.user
+      .create({
+        omit: {
+          password: true,
+        },
+        data: dto,
+      })
+      .catch((error: unknown) => this.throwUserWriteError(error));
 
     return user;
   }
@@ -74,6 +82,7 @@ export class UserRepository {
         omit: {
           password: true,
           role: true,
+          balance: true,
         },
         where,
         include: {
@@ -154,40 +163,84 @@ export class UserRepository {
     return user;
   }
 
-  async softDelete(id: string): Promise<void> {
-    await this.prismaService.user.update({
-      where: { id },
-      data: {
-        deletedAt: new Date(),
-      },
-    });
-  }
-
-  async update(id: string, dto: UpdateUserData): Promise<UserResponse> {
-    const user = await this.prismaService.user.update({
-      omit: {
-        password: true,
-      },
-      where: { id },
-      data: {
-        login: dto.login,
-        email: dto.email,
-        aboutDescription: dto.aboutDescription,
-        password: dto.password,
-        age: dto.age,
-      },
+  async findByIdWithPassword(
+    id: string,
+  ): Promise<UserResponseWithPassword | null> {
+    const user = await this.prismaService.user.findUnique({
+      where: { id, deletedAt: null },
       include: {
-        avatars: true,
+        avatars: {
+          where: {
+            deletedAt: null,
+          },
+        },
       },
     });
 
     return user;
   }
 
-  async findAvatarsByUserId(
-    userId: string,
-    filters?: UserAvatarFilters,
-  ): Promise<UserUploadAvatarResponse[]> {
+  async softDeletewithToken(id: string): Promise<void> {
+    await this.prismaService.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: {
+          deletedAt: new Date(),
+        },
+      });
+      await tx.refreshToken.deleteMany({
+        where: { userId: id },
+      });
+    });
+  }
+
+  async update(
+    id: string,
+    dto: UpdateUserData,
+  ): Promise<UserResponse | { userConflict: true }> {
+    const user = await this.prismaService.user
+      .update({
+        omit: {
+          password: true,
+        },
+        where: { id },
+        data: {
+          login: dto.login,
+          email: dto.email,
+          aboutDescription: dto.aboutDescription,
+          age: dto.age,
+        },
+        include: {
+          avatars: true,
+        },
+      })
+      .catch((error: unknown) => this.throwUserWriteError(error));
+
+    return user;
+  }
+
+  async updatePassword(
+    id: string,
+    oldPassword: string,
+    hashedPassword: string,
+  ): Promise<UserResponse | null> {
+    const [user] = await this.prismaService.user.updateManyAndReturn({
+      omit: {
+        password: true,
+      },
+      where: { id, deletedAt: null, password: oldPassword },
+      data: {
+        password: hashedPassword,
+      },
+    });
+
+    return user ?? null;
+  }
+
+  async findAvatarsByUserId({
+    userId,
+    filters,
+  }: findAllAvatarsProps): Promise<UserUploadAvatarResponse[]> {
     const hasDeleted = filters?.hasDeleted ? {} : { deletedAt: null };
 
     const avatars = await this.prismaService.avatar.findMany({
@@ -202,10 +255,12 @@ export class UserRepository {
 
   async findDeletedAvatarById(
     avatarId: string,
+    userId: string,
   ): Promise<UserUploadAvatarResponse | null> {
     const avatar = await this.prismaService.avatar.findFirst({
       where: {
         id: avatarId,
+        userId,
         deletedAt: { not: null, gt: this.getAvatarTTLCondition() },
       },
     });
@@ -248,11 +303,15 @@ export class UserRepository {
     }, AVATAR_UPLOAD_MAX_RETRY);
   }
 
-  async avatarSoftDelete(avatarId: string, userId: string): Promise<void> {
-    await this.prismaService.avatar.updateMany({
+  async avatarSoftDelete(
+    avatarId: string,
+    userId: string,
+  ): Promise<{ count: number }> {
+    return await this.prismaService.avatar.updateMany({
       where: {
         id: avatarId,
         userId,
+        deletedAt: null,
       },
       data: {
         deletedAt: new Date(),
@@ -264,7 +323,10 @@ export class UserRepository {
     avatarId: string,
     userId: string,
   ): Promise<
-    UserUploadAvatarResponse | { hasLimit: true } | { isConflict: true }
+    | UserUploadAvatarResponse
+    | { hasLimit: true }
+    | { isConflict: true }
+    | { avatarNotFound: true }
   > {
     return transactionWithRetry(() => {
       return this.prismaService.$transaction(
@@ -280,16 +342,23 @@ export class UserRepository {
             return { hasLimit: true };
           }
 
-          return await tx.avatar.update({
+          const [avatar] = await tx.avatar.updateManyAndReturn({
             where: {
               id: avatarId,
               userId,
               deletedAt: { not: null, gt: this.getAvatarTTLCondition() },
+              cleanupStartedAt: null,
             },
             data: {
               deletedAt: null,
             },
           });
+
+          if (!avatar) {
+            return { avatarNotFound: true };
+          }
+
+          return avatar;
         },
         {
           maxWait: 5000,
@@ -301,27 +370,50 @@ export class UserRepository {
   }
 
   async findAllPathsDeletedAvatar(take: number): Promise<deletedAvatarPaths[]> {
+    const where = {
+      deletedAt: { not: null, lte: this.getAvatarTTLCondition() },
+      OR: [
+        { cleanupStartedAt: null },
+        { cleanupStartedAt: { lte: this.getAvatarCleanupMs() } },
+      ],
+    };
+
     const deletedAvatars = await this.prismaService.avatar.findMany({
-      where: { deletedAt: { not: null, lte: this.getAvatarTTLCondition() } },
+      where,
       take,
       orderBy: {
         id: SORT_ORDER.ASC,
       },
     });
 
-    const deletedAvatarsArray = deletedAvatars.map((avatar) => {
-      return {
-        Key: avatar.path,
-        id: avatar.id,
-      };
+    const cleanupStartedAt = new Date();
+
+    const updatedAvatars = await this.prismaService.avatar.updateManyAndReturn({
+      where: {
+        ...where,
+        id: { in: deletedAvatars.map(({ id }) => id) },
+      },
+      data: { cleanupStartedAt },
+      select: { id: true, path: true },
     });
 
-    return deletedAvatarsArray;
+    return updatedAvatars.map(({ id, path }) => ({
+      id,
+      Key: path,
+      cleanupStartedAt,
+    }));
   }
 
-  async clearAllDeletedAvatar(paths: string[]): Promise<void> {
+  async clearAllDeletedAvatar(
+    ids: string[],
+    cleanupStartedAt: Date,
+  ): Promise<void> {
     await this.prismaService.avatar.deleteMany({
-      where: { path: { in: paths }, deletedAt: { not: null } },
+      where: {
+        id: { in: ids },
+        cleanupStartedAt,
+        deletedAt: { not: null },
+      },
     });
   }
 
@@ -335,23 +427,23 @@ export class UserRepository {
       by: ['userId'],
       where: { deletedAt: null },
       having: {
-        id: { _count: { gte: 2 } },
+        id: { _count: { gt: 2 } },
       },
     });
 
     const usersIdsWithAvatars = usersWithAvatars.map((user) => user.userId);
 
-    const where = {
+    const where: Prisma.UserWhereInput = {
       id: {
         in: usersIdsWithAvatars,
       },
-      aboutDescription: { not: null },
+      aboutDescription: { not: null, notIn: [''] },
       deletedAt: null,
       age: {
         gte: filters.minAge,
         lte: filters.maxAge,
       },
-    } as const;
+    };
 
     const [total, users] = await Promise.all([
       this.prismaService.user.count({ where }),
@@ -359,6 +451,7 @@ export class UserRepository {
         omit: {
           password: true,
           role: true,
+          balance: true,
         },
         where,
 
@@ -394,73 +487,91 @@ export class UserRepository {
     sendedBalance: number,
     idempotencyKey: string,
   ): Promise<
-    | BalanceTransfer
-    | { idempotencyKeyException: true }
+    | { transfer: BalanceTransfer; created: boolean }
     | { balanceException: true }
+    | { idempotencyKeyException: true }
+    | { senderNotFound: true }
+    | { recipientNotFound: true }
+    | { isConflict: true }
   > {
     try {
-      return await this.prismaService.$transaction(
-        async (tx) => {
-          const existingTransfer = await this.getExistingTransfer(
-            tx,
-            senderId,
-            recipientId,
-            sendedBalance,
-            idempotencyKey,
-          );
-
-          if (existingTransfer) {
-            return existingTransfer;
-          }
-
-          const senderUpdated = await tx.user.update({
-            data: {
-              balance: { decrement: sendedBalance },
-            },
-            where: {
-              id: senderId,
-              deletedAt: null,
-              balance: { gte: sendedBalance },
-            },
-          });
-
-          const recipientUpdated = await tx.user.update({
-            data: {
-              balance: {
-                increment: sendedBalance,
-              },
-            },
-            where: { id: recipientId, deletedAt: null },
-          });
-
-          const balanceHistory = await tx.balanceTransaction.create({
-            data: {
-              senderId: senderUpdated.id,
-              senderLogin: senderUpdated.login,
-              senderOldBalance: +senderUpdated.balance.plus(sendedBalance),
-              senderNewBalance: senderUpdated.balance,
-              recipientId: recipientUpdated.id,
-              recipientLogin: recipientUpdated.login,
+      return await transactionWithRetry(() => {
+        return this.prismaService.$transaction(
+          async (tx) => {
+            const existingTransfer = await this.getExistingTransfer(
+              tx,
+              senderId,
+              recipientId,
               sendedBalance,
               idempotencyKey,
-            },
-          });
+            );
 
-          return balanceHistory;
-        },
-        {
-          maxWait: 5000,
-          timeout: 10000,
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        },
-      );
+            if (existingTransfer) {
+              return existingTransfer;
+            }
+
+            const [senderUpdated] = await tx.user.updateManyAndReturn({
+              data: {
+                balance: { decrement: sendedBalance },
+              },
+              where: {
+                id: senderId,
+                deletedAt: null,
+                balance: { gte: sendedBalance },
+              },
+            });
+
+            if (!senderUpdated) {
+              const sender = await tx.user.findFirst({
+                where: { id: senderId, deletedAt: null },
+              });
+              return sender
+                ? { balanceException: true }
+                : { senderNotFound: true };
+            }
+
+            const [recipientUpdated] = await tx.user.updateManyAndReturn({
+              data: {
+                balance: {
+                  increment: sendedBalance,
+                },
+              },
+              where: { id: recipientId, deletedAt: null },
+            });
+
+            if (!recipientUpdated) {
+              throw new TransferRecipientNotFoundError();
+            }
+
+            const balanceHistory = await tx.balanceTransaction.create({
+              data: {
+                senderId: senderUpdated.id,
+                senderLogin: senderUpdated.login,
+                senderOldBalance: senderUpdated.balance.plus(sendedBalance),
+                senderNewBalance: senderUpdated.balance,
+                recipientId: recipientUpdated.id,
+                recipientLogin: recipientUpdated.login,
+                sendedBalance,
+                idempotencyKey,
+              },
+            });
+
+            return { transfer: balanceHistory, created: true };
+          },
+          {
+            maxWait: 5000,
+            timeout: 10000,
+            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          },
+        );
+      });
     } catch (error: unknown) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        if (error.code === 'P2025') {
-          return { balanceException: true };
-        }
+      if (error instanceof TransferRecipientNotFoundError) {
+        return { recipientNotFound: true };
+      }
 
-        if (error.code === 'P2002' || error.code === 'P2034') {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2002') {
           const existingTransfer = await this.getExistingTransfer(
             this.prismaService,
             senderId,
@@ -522,6 +633,9 @@ export class UserRepository {
         where,
       }),
       this.prismaService.balanceTransaction.findMany({
+        omit: {
+          idempotencyKey: true,
+        },
         where,
         take: pageSize,
         skip: (page - 1) * pageSize,
@@ -530,7 +644,24 @@ export class UserRepository {
     ]);
 
     return {
-      history,
+      history: history.map(
+        ({ senderOldBalance, senderNewBalance, sendedBalance, ...entry }) => {
+          const transfer = {
+            ...entry,
+            sendedBalance: sendedBalance.toFixed(2),
+          };
+
+          if (userId !== entry.senderId) {
+            return transfer;
+          }
+
+          return {
+            ...transfer,
+            senderOldBalance: senderOldBalance.toFixed(2),
+            senderNewBalance: senderNewBalance.toFixed(2),
+          };
+        },
+      ),
       total,
       pageSize,
       page,
@@ -544,7 +675,11 @@ export class UserRepository {
     recipientId: string,
     sendedBalance: number,
     idempotencyKey: string,
-  ): Promise<BalanceTransfer | { idempotencyKeyException: true } | null> {
+  ): Promise<
+    | { transfer: BalanceTransfer; created: false }
+    | { idempotencyKeyException: true }
+    | null
+  > {
     const existingTransaction = await client.balanceTransaction.findUnique({
       where: {
         senderId_idempotencyKey: {
@@ -563,10 +698,24 @@ export class UserRepository {
       return { idempotencyKeyException: true };
     }
 
-    return existingTransaction;
+    return { transfer: existingTransaction, created: false };
   }
 
   private getAvatarTTLCondition(): Date {
     return new Date(Date.now() - Number(this.AVATARS_DELETED_TTL));
+  }
+
+  private getAvatarCleanupMs(): Date {
+    return new Date(Date.now() - Number(this.AVATAR_CLEANUP_MS));
+  }
+
+  private throwUserWriteError(error: unknown): { userConflict: true } {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      return { userConflict: true };
+    }
+    throw error;
   }
 }

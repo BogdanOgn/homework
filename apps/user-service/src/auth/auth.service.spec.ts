@@ -51,6 +51,7 @@ const tokenPayload: IAccessTokenPayload = {
   id: userId,
   login: existingUserLogin,
   email: existingUserEmail,
+  role: Role.USER,
 };
 
 const registerUserRequest = {
@@ -106,6 +107,7 @@ describe('AuthService', () => {
           provide: TokenService,
           useValue: {
             generateTokens: vi.fn(),
+            rotateTokens: vi.fn(),
             validateRefreshToken: vi.fn(),
             deleteManyByExpires: vi.fn(),
             deleteManyByToken: vi.fn(),
@@ -277,37 +279,43 @@ describe('AuthService', () => {
 
   describe('refresh', () => {
     it('successfully refresh tokens', async () => {
-      vi.mocked(tokenService.generateTokens).mockResolvedValue(authResponse);
+      vi.mocked(tokenService.rotateTokens).mockResolvedValue(authResponse);
 
       await expect(
         authService.refresh(tokenPayload, refreshToken),
       ).resolves.toEqual(authResponse);
 
-      expect(tokenService.deleteManyByToken).toHaveBeenCalledWith(refreshToken);
-
-      expect(tokenService.generateTokens).toHaveBeenCalledWith(tokenPayload);
+      expect(tokenService.rotateTokens).toHaveBeenCalledExactlyOnceWith(
+        tokenPayload,
+        refreshToken,
+      );
     });
   });
 
   describe('validate', () => {
-    it('failed validate by user not found', async () => {
+    it('rejects a missing user even when the profile is cached', async () => {
       vi.mocked(userService.findById).mockResolvedValue(null);
+      vi.mocked(cache.get).mockResolvedValue(userResponse);
 
       await expect(authService.validate(userId)).rejects.toThrow(
         UnauthorizedException,
       );
 
       expect(userService.findById).toHaveBeenCalledWith(userId);
+      expect(cache.get).not.toHaveBeenCalled();
       expect(cache.set).not.toHaveBeenCalled();
     });
 
     it('successfully validate user from cache', async () => {
-      vi.mocked(cache.get).mockResolvedValue(userResponse);
+      const cachedUser = { ...userResponse };
+      vi.mocked(userService.findById).mockResolvedValue(userResponse);
+      vi.mocked(cache.get).mockResolvedValue(cachedUser);
 
-      await expect(authService.validate(userId)).resolves.toBe(userResponse);
+      await expect(authService.validate(userId)).resolves.toBe(cachedUser);
 
+      expect(userService.findById).toHaveBeenCalledWith(userId);
       expect(cache.get).toHaveBeenCalledWith(`user:${userId}`);
-      expect(userService.findById).not.toHaveBeenCalled();
+      expect(cache.set).not.toHaveBeenCalled();
     });
 
     it('successfully validate user and cache it', async () => {

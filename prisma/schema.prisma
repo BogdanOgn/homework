@@ -4,9 +4,10 @@
 // Get a free hosted Postgres database in seconds: `npx create-db`
 
 generator client {
-  provider     = "prisma-client"
+  provider        = "prisma-client"
   output       = "../apps/user-service/src/generated/prisma"
-  moduleFormat = "esm"
+  moduleFormat    = "esm"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -35,6 +36,7 @@ model User {
   updatedAt             DateTime             @updatedAt @map("updated_at")
   deletedAt             DateTime?            @map("deleted_at")
 
+  @@index([age], map: "users_active_age_idx", where: raw("deleted_at IS NULL AND about_description IS NOT NULL"))
   @@map("users")
 }
 
@@ -51,13 +53,15 @@ model RefreshToken {
 }
 
 model Avatar {
-  id        String    @id @default(uuid())
-  userId    String    @map("user_id")
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  path      String    @unique
-  createdAt DateTime  @default(now()) @map("created_at")
-  deletedAt DateTime? @map("deleted_at")
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  path             String    @unique
+  createdAt        DateTime  @default(now()) @map("created_at")
+  deletedAt        DateTime? @map("deleted_at")
+  cleanupStartedAt DateTime? @map("cleanup_started_at")
 
+  @@index([userId, createdAt(sort: Desc)], map: "avatars_active_user_created_at_idx", where: raw("deleted_at IS NULL"))
   @@index([userId])
   @@map("avatars")
 }

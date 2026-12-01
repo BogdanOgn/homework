@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNumber, IsPositive, IsString, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsString, IsUUID } from 'class-validator';
 
 export class UserBalanceTransferHistoryResponseDto {
   @ApiProperty({
@@ -23,6 +23,20 @@ export class UserBalanceTransferHistoryResponseDto {
   @IsString()
   senderLogin!: string;
 
+  @ApiPropertyOptional({
+    description: 'Sender user old balance',
+    example: '150.00',
+  })
+  @IsString()
+  senderOldBalance?: string;
+
+  @ApiPropertyOptional({
+    description: 'Sender user new balance',
+    example: '99.55',
+  })
+  @IsString()
+  senderNewBalance?: string;
+
   @ApiProperty({
     description: 'Recipient id',
     example: '5f684331-94be-4f0c-b439-aa7eea539f64',
@@ -41,7 +55,13 @@ export class UserBalanceTransferHistoryResponseDto {
     description: 'Transfer balance',
     example: '50.45',
   })
-  @IsPositive()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  sendedBalance!: number;
+  @IsString()
+  sendedBalance!: string;
+
+  @ApiProperty({
+    description: 'Transfer balance date',
+    example: '2026-09-01T13:58:51.326Z',
+  })
+  @IsString()
+  createdAt!: Date;
 }

@@ -6,7 +6,6 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { RegisterUserDto } from './dto/register-user.dto.js';
-import * as bcrypt from 'bcrypt';
 import { LoginUserDto } from './dto/login-user.dto.js';
 import { UserService } from '@features/user/user.service.js';
 import { UserResponse } from '@features/user/types/user.types.js';
@@ -14,6 +13,7 @@ import { TokenService } from '@features/token/token.service.js';
 import { ITokensResponse } from '@features/token/types/token.types.js';
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
 import { IAccessTokenPayload } from '@app/common';
+import { bcryptCompare, bcryptHash } from '@common/helpers/bcrypt.js';
 
 @Injectable()
 export class AuthService {
@@ -42,7 +42,7 @@ export class AuthService {
       throw new ConflictException('User with this username already existing');
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcryptHash(password);
 
     const userRegisterData = { ...dto, password: hashedPassword };
 
@@ -66,7 +66,7 @@ export class AuthService {
       throw new UnauthorizedException('Incorrect credentials');
     }
 
-    const verifyPassword = await bcrypt.compare(password, user.password);
+    const verifyPassword = await bcryptCompare(password, user.password);
 
     if (!verifyPassword) {
       this.logger.warn({ userId: user.id }, '[Login]: Failed user login');
@@ -104,28 +104,26 @@ export class AuthService {
     user: IAccessTokenPayload,
     token: string,
   ): Promise<ITokensResponse> {
-    await this.tokenService.deleteManyByToken(token);
-
-    const { accessToken, refreshToken } =
-      await this.tokenService.generateTokens(user);
-
-    return { accessToken: accessToken, refreshToken: refreshToken };
+    return this.tokenService.rotateTokens(user, token);
   }
 
   async validate(id: string): Promise<UserResponse> {
     const cacheKey = `user:${id}`;
 
-    const cached = await this.cache.get<UserResponse>(cacheKey);
-
-    if (cached) {
-      this.logger.log(`[Cache Hit]: ${cacheKey}`);
-      return cached;
-    }
-
     const user = await this.userService.findById(id);
 
     if (user) {
-      await this.cache.set(cacheKey, user, 30000);
+      const cached = await this.cache.get<UserResponse>(cacheKey);
+
+      if (cached) {
+        this.logger.log(`[Cache Hit]: ${cacheKey}`);
+        return cached;
+      } else {
+        await this.cache.set(cacheKey, user, 30000);
+
+        this.logger.log(`[Cache Miss]: ${cacheKey}`);
+        return user;
+      }
     } else {
       this.logger.warn(
         { userId: id },
@@ -133,8 +131,5 @@ export class AuthService {
       );
       throw new UnauthorizedException('User not found');
     }
-
-    this.logger.log(`[Cache Miss]: ${cacheKey}`);
-    return user;
   }
 }

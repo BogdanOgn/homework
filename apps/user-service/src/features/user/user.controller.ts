@@ -4,6 +4,7 @@ import {
   FileTypeValidator,
   Param,
   ParseFilePipe,
+  ParseUUIDPipe,
   Query,
   UploadedFile,
 } from '@nestjs/common';
@@ -23,6 +24,7 @@ import {
   ApiAvatarRestore,
   ApiBalanceTransfer,
   ApiBalanceTransferHistory,
+  ApiUpdatePassword,
 } from './decorators/api-user.decorator.js';
 import { UsersFiltersDto } from './dto/users-filters.dto.js';
 import type {
@@ -39,6 +41,7 @@ import { UserBalanceTransferDto } from './dto/user-balance-transfer.dto.js';
 import { UserBalanceTransferHistoryFiltersDto } from './dto/user-balance-transfer-history-filters.dto.js';
 import { IdempotencyKey } from '@common/decorators/idempotency-key.decorator.js';
 import { UserBalanceTransferHistoryListResponseDto } from './dto/user-balance-transfer-history-list-response.dto.js';
+import { UserUpdatePasswordDto } from './dto/user-update-password.dto.js';
 
 @ApiTags('User')
 @Controller('user')
@@ -74,6 +77,14 @@ export class UserController {
     return await this.userService.update(userId, dto);
   }
 
+  @ApiUpdatePassword()
+  async updatePassword(
+    @Body() dto: UserUpdatePasswordDto,
+    @AuthorizedUserData('id') userId: string,
+  ): Promise<UserResponse> {
+    return await this.userService.updatePassword(userId, dto);
+  }
+
   @ApiMe()
   me(@AuthorizedUserData() user: User): UserResponse {
     return user;
@@ -84,7 +95,7 @@ export class UserController {
     @UploadedFile(
       new ParseFilePipe({
         validators: [
-          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp)$/ }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png)$/ }),
         ],
       }),
     )
@@ -116,15 +127,20 @@ export class UserController {
   async avatarFindAll(
     @Query() filters: UserAvatarFilters,
     @Param('userId') userId: string,
+    @AuthorizedUserData('id') currentUserId: string,
   ): Promise<UserUploadAvatarResponse[]> {
-    return await this.userService.avatarFindAll(userId, filters);
+    return await this.userService.avatarFindAll({
+      userId,
+      currentUserId,
+      filters,
+    });
   }
 
   @ApiBalanceTransfer()
   async balanceTransfer(
     @Body() dto: UserBalanceTransferDto,
     @AuthorizedUserData('id') userId: string,
-    @IdempotencyKey() idempotencyKey: string,
+    @IdempotencyKey(new ParseUUIDPipe()) idempotencyKey: string,
   ): Promise<IBalanceTransferClientResponse> {
     return this.userService.balanceTransfer(dto, userId, idempotencyKey);
   }

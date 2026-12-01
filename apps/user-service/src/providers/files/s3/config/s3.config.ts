@@ -1,14 +1,15 @@
 import * as AWS from '@aws-sdk/client-s3';
+import { S3Config } from '@configs/s3.config.js';
 
-import { ConfigService } from '@nestjs/config';
+import { type ConfigType } from '@nestjs/config';
 
-export function getS3Config(config: ConfigService) {
+export function getS3Config(config: ConfigType<typeof S3Config>) {
   return new AWS.S3({
-    endpoint: config.getOrThrow<string>('S3_ENDPOINT'),
-    region: config.getOrThrow<string>('S3_REGION'),
+    endpoint: config.endpoint,
+    region: config.region,
     credentials: {
-      accessKeyId: config.getOrThrow<string>('S3_ACCESS_KEY_ID'),
-      secretAccessKey: config.getOrThrow<string>('S3_SECRET_ACCESS_KEY'),
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
     },
   });
 }

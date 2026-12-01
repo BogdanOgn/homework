@@ -1,7 +1,7 @@
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigType } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { BullModule } from '@nestjs/bullmq';
 import { ClsModule } from 'nestjs-cls';
@@ -16,20 +16,43 @@ import KeyvRedis from '@keyv/redis';
 import { Keyv } from 'keyv';
 import { AvatarCleanupModule } from './features/avatar-cleanup/avatar-cleanup.module.js';
 import { randomUUID } from 'crypto';
-import type { Request, Response } from 'express';
+import { json, urlencoded, type Request, type Response } from 'express';
 import { AppLoggerModule } from '@app/common';
+import { envConfig } from '@configs/env.schema.js';
+import { appConfig } from '@configs/app.config.js';
+import { databaseConfig } from '@configs/database.config.js';
+import { redisConfig } from '@configs/redis.config.js';
+import { JWTConfig } from '@configs/jwt.config.js';
+import { S3Config } from '@configs/s3.config.js';
+import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: (env: Record<string, unknown>) => envConfig.parse(env),
+      load: [
+        appConfig,
+        databaseConfig,
+        redisConfig,
+        JWTConfig,
+        S3Config,
+        avatarCleanupConfig,
+      ],
+    }),
     CacheModule.registerAsync({
       isGlobal: true,
-      useFactory: () => ({
+      inject: [redisConfig.KEY],
+      useFactory: ({
+        host,
+        port,
+        password,
+      }: ConfigType<typeof redisConfig>) => ({
         stores: [
           new Keyv({
             store: new KeyvRedis({
-              url: `redis://${process.env.REDIS_HOST || 'localhost'}:${process.env.REDIS_PORT || 6379}`,
-              password: process.env.REDIS_PASSWORD,
+              url: `redis://${host || 'localhost'}:${port || 6379}`,
+              password: password,
             }),
           }),
         ],
@@ -44,13 +67,9 @@ import { AppLoggerModule } from '@app/common';
     ]),
     ScheduleModule.forRoot(),
     BullModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        connection: {
-          host: configService.getOrThrow<string>('REDIS_HOST'),
-          port: configService.getOrThrow<string>('REDIS_PORT'),
-          password: configService.getOrThrow<string>('REDIS_PASSWORD'),
-        },
+      inject: [redisConfig.KEY],
+      useFactory: (connection: ConfigType<typeof redisConfig>) => ({
+        connection,
       }),
     }),
     ClsModule.forRoot({
@@ -82,4 +101,8 @@ import { AppLoggerModule } from '@app/common';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(json(), urlencoded({ extended: true })).forRoutes('{*path}');
+  }
+}

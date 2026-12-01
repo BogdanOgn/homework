@@ -1,5 +1,5 @@
 import * as AWS from '@aws-sdk/client-s3';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 
 import { IFileService } from '../files.adapter.js';
 import { S3Lib } from './constants/do-spaces-service-lib.constant.js';
@@ -8,22 +8,27 @@ import { UploadException } from './exceptions/upload.exception.js';
 import { UploadFilePayloadDto } from './dto/upload-file-payload.dto.js';
 import { UploadFileResultDto } from './dto/upload-file-result.dto.js';
 import { RemoveFilePayloadDto } from './dto/remove-file-payload.dto.js';
-import { ConfigService } from '@nestjs/config';
+import { type ConfigType } from '@nestjs/config';
 import { RemoveManyFilesPayloadDto } from './dto/remove-many-files-payload.dto.js';
 import type { IRemoveManyFilesResult } from './interfaces/remove-many-files-result.interface.js';
+import { S3Config } from '@configs/s3.config.js';
+import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 
 @Injectable()
-export class S3Service extends IFileService {
+export class S3Service extends IFileService implements OnModuleDestroy {
   private readonly logger = new Logger(S3Service.name);
-
   private readonly bucketName: string;
+  private readonly AVATAR_ABORT_SIGNAL_MS: number;
 
   constructor(
     @Inject(S3Lib) private readonly S3: AWS.S3,
-    private readonly configService: ConfigService,
+    @Inject(S3Config.KEY) s3Env: ConfigType<typeof S3Config>,
+    @Inject(avatarCleanupConfig.KEY)
+    avatarCleanupEnv: ConfigType<typeof avatarCleanupConfig>,
   ) {
     super();
-    this.bucketName = configService.getOrThrow<string>('S3_BUCKET_NAME');
+    this.bucketName = s3Env.bucketName;
+    this.AVATAR_ABORT_SIGNAL_MS = avatarCleanupEnv.avatarsAbortSignalMs;
   }
 
   async uploadFile(dto: UploadFilePayloadDto): Promise<UploadFileResultDto> {
@@ -104,6 +109,9 @@ export class S3Service extends IFileService {
             Objects: paths,
           },
         },
+        {
+          abortSignal: AbortSignal.timeout(+this.AVATAR_ABORT_SIGNAL_MS),
+        },
         (error: unknown, data) => {
           if (!error) {
             const deleted = (data?.Deleted ?? [])
@@ -137,5 +145,9 @@ export class S3Service extends IFileService {
         },
       );
     });
+  }
+
+  onModuleDestroy(): void {
+    this.S3.destroy();
   }
 }

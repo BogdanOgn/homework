@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
+import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 import { BalanceTransaction, Prisma } from '@generated/prisma/client.js';
 import { UserRepository } from './user.repository.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -31,7 +31,7 @@ describe('UserRepository', () => {
       create: vi.fn(),
     },
     user: {
-      update: vi.fn(),
+      updateManyAndReturn: vi.fn(),
     },
   };
 
@@ -49,8 +49,11 @@ describe('UserRepository', () => {
       providers: [
         UserRepository,
         {
-          provide: ConfigService,
-          useValue: { getOrThrow: vi.fn() },
+          provide: avatarCleanupConfig.KEY,
+          useValue: {
+            avatarsDeletedTtl: 604_800_000,
+            avatarsCleanupMs: 60_000,
+          },
         },
         {
           provide: PrismaService,
@@ -66,17 +69,21 @@ describe('UserRepository', () => {
     it('two concurrent requests with the same key debit once and return the same result', async () => {
       tx.balanceTransaction.findUnique.mockResolvedValue(null);
       tx.balanceTransaction.create.mockResolvedValue(savedTransfer);
-      tx.user.update
-        .mockResolvedValueOnce({
-          id: senderId,
-          login: 'sender',
-          balance: new Prisma.Decimal(50),
-        })
-        .mockResolvedValueOnce({
-          id: recipientId,
-          login: 'recipient',
-          balance: new Prisma.Decimal(50),
-        });
+      tx.user.updateManyAndReturn
+        .mockResolvedValueOnce([
+          {
+            id: senderId,
+            login: 'sender',
+            balance: new Prisma.Decimal(50),
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: recipientId,
+            login: 'recipient',
+            balance: new Prisma.Decimal(50),
+          },
+        ]);
 
       prismaService.$transaction
         .mockImplementationOnce((callback: (client: typeof tx) => unknown) =>
@@ -107,16 +114,9 @@ describe('UserRepository', () => {
         ),
       ]);
 
-      const expected = {
-        oldBalance: 100,
-        newBalance: 50,
-        senderLogin: 'sender',
-        recipientLogin: 'recipient',
-      };
-
-      expect(first).toEqual(expected);
-      expect(second).toEqual(expected);
-      expect(tx.user.update).toHaveBeenCalledTimes(2);
+      expect(first).toEqual({ transfer: savedTransfer, created: true });
+      expect(second).toEqual({ transfer: savedTransfer, created: false });
+      expect(tx.user.updateManyAndReturn).toHaveBeenCalledTimes(2);
       expect(tx.balanceTransaction.create).toHaveBeenCalledTimes(1);
     });
   });

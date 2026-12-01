@@ -15,25 +15,12 @@ import { SerializedRequest, SerializedResponse } from 'pino-std-serializers';
             target: 'pino-pretty',
           },
           serializers: {
-            req: (req: SerializedRequest) => {
-              const { cookie: _c, authorization: _a, ...headers } = req.headers;
-
-              return {
-                id: req.id,
-                method: req.method,
-                url: req.url,
-                query: req.query,
-                headers,
-              };
-            },
-            res: (res: SerializedResponse) => {
-              const { 'set-cookie': _, ...headers } = res.headers;
-
-              return {
-                statusCode: res.statusCode,
-                headers,
-              };
-            },
+            req: (req: SerializedRequest) => ({
+              id: req.id,
+              method: req.method,
+              path: req.url.split('?', 1)[0],
+            }),
+            res: (res: SerializedResponse) => ({ statusCode: res.statusCode }),
           },
         },
       }),
