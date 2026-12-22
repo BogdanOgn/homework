@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
+import { NotFoundException } from '@nestjs/common';
+import { createCache } from 'cache-manager';
 import * as bcrypt from 'bcrypt';
 import { UserService } from './user.service.js';
 import { UserRepository } from './user.repository.js';
@@ -14,6 +16,8 @@ import { Role } from '@generated/prisma/enums.js';
 vi.mock('bcrypt');
 
 const userId = 'fe46a3d6-7f2a-41d4-b008-e7b8265c7de8';
+const authorizedUser = { id: userId, role: Role.USER };
+const versionKey = `user:${userId}:version`;
 
 const userResponse: UserResponse = {
   id: userId,
@@ -41,15 +45,13 @@ describe('UserService', () => {
         UserService,
         {
           provide: CACHE_MANAGER,
-          useValue: {
-            get: vi.fn(),
-            set: vi.fn(),
-            del: vi.fn(),
-          },
+          useValue: createCache({ ttl: 30_000 }),
         },
         {
           provide: UserRepository,
           useValue: {
+            findById: vi.fn(),
+            balanceTransfer: vi.fn(),
             update: vi.fn(),
             findByIdWithPassword: vi.fn(),
             updatePassword: vi.fn(),
@@ -68,6 +70,77 @@ describe('UserService', () => {
     cache = moduleRef.get(CACHE_MANAGER);
   });
 
+  describe('findMe', () => {
+    it('reuses the profile but always returns the current role', async () => {
+      const admin = { id: userId, role: Role.ADMIN };
+      vi.mocked(userRepository.findById).mockResolvedValue({
+        ...userResponse,
+        role: Role.ADMIN,
+      });
+
+      await expect(userService.findMe(admin)).resolves.toMatchObject(admin);
+      await expect(userService.findMe(authorizedUser)).resolves.toMatchObject({
+        login: userResponse.login,
+        role: Role.USER,
+      });
+      expect(userRepository.findById).toHaveBeenCalledExactlyOnceWith(userId);
+      expect(await cache.get(`user:${userId}:0`)).not.toHaveProperty('role');
+    });
+
+    it('ignores a late cache write from a read started before an update', async () => {
+      const updated = { ...userResponse, login: 'new login' };
+      vi.mocked(userRepository.update).mockResolvedValue(updated);
+      vi.mocked(userRepository.findById)
+        .mockImplementationOnce(async () => {
+          await userService.update(userId, { login: updated.login });
+          return userResponse;
+        })
+        .mockResolvedValueOnce(updated);
+
+      await expect(userService.findMe(authorizedUser)).resolves.toMatchObject({
+        login: userResponse.login,
+      });
+      await expect(userService.findMe(authorizedUser)).resolves.toMatchObject({
+        login: updated.login,
+      });
+      expect(userRepository.findById).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not cache a missing profile', async () => {
+      vi.mocked(userRepository.findById).mockResolvedValue(null);
+      await expect(userService.findMe(authorizedUser)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(await cache.get(`user:${userId}:0`)).toBeUndefined();
+    });
+  });
+
+  describe('balanceTransfer', () => {
+    it('changes the profile versions for both participants', async () => {
+      const recipientId = '0b7c1f52-3a4e-4d8b-9c61-2f5e8a9d4b17';
+      vi.mocked(userRepository.findById)
+        .mockResolvedValueOnce(userResponse)
+        .mockResolvedValueOnce({ ...userResponse, id: recipientId });
+      vi.mocked(userRepository.balanceTransfer).mockResolvedValue({
+        oldBalance: '5.00',
+        newBalance: '4.00',
+        senderLogin: userResponse.login,
+        recipientLogin: 'Bob',
+      });
+
+      await userService.balanceTransfer(
+        { recipientId, balance: 1 },
+        userId,
+        '6d2f8e4a-1b3c-4e5f-8a7b-9c0d1e2f3a4b',
+      );
+
+      expect(await cache.get(versionKey)).toBeTypeOf('string');
+      expect(await cache.get(`user:${recipientId}:version`)).toBeTypeOf(
+        'string',
+      );
+    });
+  });
+
   describe('update', () => {
     it('updates the profile and invalidates its cache', async () => {
       const dto: UserUpdateDto = { login: 'new login' };
@@ -76,7 +149,7 @@ describe('UserService', () => {
       await expect(userService.update(userId, dto)).resolves.toBe(userResponse);
 
       expect(userRepository.update).toHaveBeenCalledWith(userId, dto);
-      expect(cache.del).toHaveBeenCalledWith(`user:${userId}`);
+      expect(await cache.get(versionKey)).toBeTypeOf('string');
     });
   });
 
@@ -108,7 +181,7 @@ describe('UserService', () => {
         oldHash,
         newHash,
       );
-      expect(cache.del).toHaveBeenCalledWith(`user:${userId}`);
+      expect(await cache.get(versionKey)).toBeTypeOf('string');
     });
   });
 
@@ -117,7 +190,7 @@ describe('UserService', () => {
       await expect(userService.softDelete(userId)).resolves.toBe('OK');
 
       expect(userRepository.softDeletewithToken).toHaveBeenCalledWith(userId);
-      expect(cache.del).toHaveBeenCalledWith(`user:${userId}`);
+      expect(await cache.get(versionKey)).toBeTypeOf('string');
     });
   });
 });

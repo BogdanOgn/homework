@@ -10,7 +10,6 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthorizedUserData } from '@auth/decorators/authorized-user-data.decorator.js';
-import type { User } from '@generated/prisma/client.js';
 import { UserService } from './user.service.js';
 import {
   ApiMe,
@@ -28,6 +27,7 @@ import {
 } from './decorators/api-user.decorator.js';
 import { UsersFiltersDto } from './dto/users-filters.dto.js';
 import type {
+  AuthorizedUser,
   IBalanceTransferResponse,
   UserResponse,
   UserUploadAvatarResponse,
@@ -86,8 +86,8 @@ export class UserController {
   }
 
   @ApiMe()
-  me(@AuthorizedUserData() user: User): UserResponse {
-    return user;
+  me(@AuthorizedUserData() user: AuthorizedUser): Promise<UserResponse> {
+    return this.userService.findMe(user);
   }
 
   @ApiAvatarUpload()
@@ -100,17 +100,17 @@ export class UserController {
       }),
     )
     file: IUploadedMulterFile,
-    @AuthorizedUserData() user: User,
+    @AuthorizedUserData('id') userId: string,
   ): Promise<UserUploadAvatarResponse> {
-    return await this.userService.avatarUpload(file, user.id);
+    return await this.userService.avatarUpload(file, userId);
   }
 
   @ApiAvatarDelete()
   async avatarDelete(
     @Param('avatarId') avatarId: string,
-    @AuthorizedUserData() user: User,
+    @AuthorizedUserData('id') userId: string,
   ): Promise<string> {
-    await this.userService.avatarSoftDelete(avatarId, user.id);
+    await this.userService.avatarSoftDelete(avatarId, userId);
 
     return 'OK';
   }
@@ -118,9 +118,9 @@ export class UserController {
   @ApiAvatarRestore()
   async avatarRestore(
     @Param('avatarId') avatarId: string,
-    @AuthorizedUserData() user: User,
+    @AuthorizedUserData('id') userId: string,
   ): Promise<UserUploadAvatarResponse> {
-    return await this.userService.avatarRestore(avatarId, user.id);
+    return await this.userService.avatarRestore(avatarId, userId);
   }
 
   @ApiAvatarFindAll()

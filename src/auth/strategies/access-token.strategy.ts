@@ -3,7 +3,7 @@ import { type ConfigType } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { AuthService } from '../auth.service.js';
-import { UserResponse } from '@features/user/types/user.types.js';
+import type { AuthorizedUser } from '@features/user/types/user.types.js';
 import { ITokenPayload } from '@features/token/types/token.types.js';
 import { JWTConfig } from '@configs/jwt.config.js';
 
@@ -20,8 +20,7 @@ export class AccessTokenStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: ITokenPayload): Promise<UserResponse> {
-    const { id } = payload;
-    return await this.authService.validate(id);
+  validate(payload: ITokenPayload): Promise<AuthorizedUser> {
+    return this.authService.validate(payload.id);
   }
 }

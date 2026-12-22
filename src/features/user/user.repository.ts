@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
+  AuthorizedUser,
   deletedAvatarPaths,
   findAllAvatarsProps,
   IBalanceTransferResponse,
@@ -178,6 +179,13 @@ export class UserRepository {
     });
 
     return user;
+  }
+
+  async findAuthorizationUser(id: string): Promise<AuthorizedUser | null> {
+    return this.prismaService.user.findUnique({
+      where: { id, deletedAt: null },
+      select: { id: true, role: true },
+    });
   }
 
   async softDeletewithToken(id: string): Promise<void> {

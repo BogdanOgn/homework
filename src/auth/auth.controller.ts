@@ -5,7 +5,6 @@ import { RegisterUserDto } from './dto/register-user.dto.js';
 import { LoginUserDto } from './dto/login-user.dto.js';
 import type { Response } from 'express';
 import { AuthorizedUserData } from './decorators/authorized-user-data.decorator.js';
-import type { User } from '../generated/prisma/client.js';
 import type { RefreshAuthorizedUser } from '@features/user/types/user.types.js';
 import { TokenService } from '@features/token/token.service.js';
 import {
@@ -60,19 +59,19 @@ export class AuthController {
     @AuthorizedUserData() user: RefreshAuthorizedUser,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
-    res.clearCookie('refreshToken', this.tokenService.getRefreshTokenCookie());
     await this.authService.logout(user.refreshToken);
+    res.clearCookie('refreshToken', this.tokenService.getRefreshTokenCookie());
 
     return 'OK';
   }
 
   @ApiLogoutAll()
   async logoutAll(
-    @AuthorizedUserData() user: User,
+    @AuthorizedUserData('id') userId: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
+    await this.authService.logoutAll(userId);
     res.clearCookie('refreshToken', this.tokenService.getRefreshTokenCookie());
-    await this.authService.logoutAll(user.id);
 
     return 'OK';
   }

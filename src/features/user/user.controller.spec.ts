@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
-import { Prisma, type User } from '@generated/prisma/client.js';
+import { Prisma } from '@generated/prisma/client.js';
+import type { UserResponse } from './types/user.types.js';
 import { Role } from '@generated/prisma/enums.js';
 import { UserController } from './user.controller.js';
 import { UserService } from './user.service.js';
@@ -9,11 +10,10 @@ import { UsersListResponseDto } from './dto/users-list-response.dto.js';
 
 const userId = 'fe46a3d6-7f2a-41d4-b008-e7b8265c7de8';
 
-const authorizedUser: User = {
+const userResponse: UserResponse = {
   id: userId,
   login: 'John Doe',
   email: 'johndoe@gmail.com',
-  password: 'password',
   age: 24,
   aboutDescription: 'Lorem ipsum dolor sit amet',
   balance: new Prisma.Decimal(0),
@@ -22,8 +22,6 @@ const authorizedUser: User = {
   updatedAt: new Date('2026-09-01T13:58:51.326Z'),
   deletedAt: null,
 };
-
-const { password: _password, ...userResponse }: User = authorizedUser;
 
 const filters: UsersFiltersDto = { page: 1, pageSize: 10 };
 
@@ -49,6 +47,7 @@ describe('UserController', () => {
         {
           provide: UserService,
           useValue: {
+            findMe: vi.fn(),
             findMany: vi.fn(),
             softDelete: vi.fn(),
             update: vi.fn(),
@@ -93,8 +92,12 @@ describe('UserController', () => {
   });
 
   describe('me', () => {
-    it('return login user', () => {
-      expect(userController.me(authorizedUser)).toBe(authorizedUser);
+    it('loads the profile for the authenticated user', async () => {
+      const user = { id: userId, role: Role.USER };
+      vi.mocked(userService.findMe).mockResolvedValue(userResponse);
+
+      await expect(userController.me(user)).resolves.toEqual(userResponse);
+      expect(userService.findMe).toHaveBeenCalledWith(user);
     });
   });
 });

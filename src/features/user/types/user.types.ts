@@ -31,11 +31,11 @@ export type PublicUserResponse = Omit<UserResponse, 'role' | 'balance'>;
 
 export type UserResponseWithPassword = User;
 
-export type AuthorizedUser = UserResponse;
+export type AuthorizedUser = Pick<User, 'id' | 'role'>;
 
 export type RefreshAuthorizedUser = UserResponse & { refreshToken: string };
 
-export type RequestUser = AuthorizedUser & { refreshToken?: string };
+export type RequestUser = AuthorizedUser | RefreshAuthorizedUser;
 
 export type RequestWithUser = Request & { user?: RequestUser };
 

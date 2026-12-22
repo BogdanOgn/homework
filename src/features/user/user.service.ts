@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { UserRepository } from './user.repository.js';
 import type {
+  AuthorizedUser,
   deletedAvatarPaths,
   findAllAvatarsProps,
   IBalanceTransferResponse,
@@ -51,13 +52,13 @@ export class UserService {
     if ('userConflict' in user) {
       throw new ConflictException('Login or email alredy exist');
     }
-    await this.invalidateListCache();
+    await this.invalidateUserCache();
 
     return user;
   }
 
   async findMany(filters: UsersFiltersDto): Promise<UsersListResponseDto> {
-    const version = await this.getCacheVersion();
+    const version = await this.getCacheVersion(this.LIST_VERSION);
     const cacheKey = `users:${version}:${JSON.stringify(filters)}`;
 
     const cached = await this.cache.get<UsersListResponseDto>(cacheKey);
@@ -102,9 +103,39 @@ export class UserService {
     return await this.userRepository.findByIdWithPassword(id);
   }
 
+  findAuthorizationUser(id: string): Promise<AuthorizedUser | null> {
+    return this.userRepository.findAuthorizationUser(id);
+  }
+
+  async findMe({ id, role }: AuthorizedUser): Promise<UserResponse> {
+    const version = await this.getCacheVersion(this.userVersionKey(id));
+    const cacheKey = `user:${id}:${version}`;
+
+    const cached = await this.cache.get<Omit<UserResponse, 'role'>>(cacheKey);
+
+    if (cached) {
+      this.logger.log(`[Cache Hit]: ${cacheKey}`);
+
+      return { ...cached, role };
+    }
+
+    const user = await this.userRepository.findById(id);
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const { role: _role, ...profile } = user;
+
+    await this.cache.set(cacheKey, profile);
+
+    this.logger.log(`[Cache Miss]: ${cacheKey}`);
+    return { ...profile, role };
+  }
+
   async softDelete(id: string): Promise<string> {
     await this.userRepository.softDeletewithToken(id);
-    await this.invalidateListCache(id);
+    await this.invalidateUserCache(id);
 
     return 'OK';
   }
@@ -114,7 +145,7 @@ export class UserService {
     if ('userConflict' in user) {
       throw new ConflictException('Login or email alredy exist');
     }
-    await this.invalidateListCache(id);
+    await this.invalidateUserCache(id);
 
     return user;
   }
@@ -160,7 +191,7 @@ export class UserService {
         'Password change could not be completed. Reload and try again',
       );
     }
-    await this.invalidateListCache(userId);
+    await this.invalidateUserCache(userId);
 
     this.logger.log(
       { userId: user.id },
@@ -211,7 +242,7 @@ export class UserService {
       throw new BadGatewayException('The file could not be uploaded');
     }
 
-    await this.invalidateListCache(userId);
+    await this.invalidateUserCache(userId);
 
     this.logger.log({ userId, path }, '[Avatar Upload]: Upload avatar');
 
@@ -223,7 +254,7 @@ export class UserService {
       avatarId,
       userId,
     );
-    await this.invalidateListCache(userId);
+    await this.invalidateUserCache(userId);
 
     if (count === 0) {
       throw new NotFoundException('There are no images to delete');
@@ -268,7 +299,7 @@ export class UserService {
         throw new NotFoundException('Deleted image not found');
       }
 
-      await this.invalidateListCache(userId);
+      await this.invalidateUserCache(userId);
 
       return restoredAvatar;
     } catch (error: unknown) {
@@ -297,7 +328,7 @@ export class UserService {
   async findActiveUsers(
     filters: UserActiveFiltersDto,
   ): Promise<UsersListResponseDto> {
-    const version = await this.getCacheVersion();
+    const version = await this.getCacheVersion(this.LIST_VERSION);
     const cacheKey = `activeUsers:${version}:${JSON.stringify(filters)}`;
 
     const cached = await this.cache.get<UsersListResponseDto>(cacheKey);
@@ -375,7 +406,7 @@ export class UserService {
       throw new ConflictException('Retry the transfer');
     }
 
-    await this.invalidateListCache(userId, recipientId);
+    await this.invalidateUserCache(userId, recipientId);
 
     this.logger.log(
       { userId, recipient: recipientId },
@@ -403,15 +434,21 @@ export class UserService {
     await this.userRepository.clearAllDeletedAvatar(ids, cleanupStartedAt);
   }
 
-  private async getCacheVersion(): Promise<string> {
-    return (await this.cache.get(this.LIST_VERSION)) ?? '0';
+  private userVersionKey(id: string): string {
+    return `user:${id}:version`;
   }
 
-  private async invalidateListCache(...userIds: string[]): Promise<void> {
+  private async getCacheVersion(key: string): Promise<string> {
+    return (await this.cache.get<string>(key)) ?? '0';
+  }
+
+  private async invalidateUserCache(...userIds: string[]): Promise<void> {
     try {
       await Promise.all([
         this.cache.set(this.LIST_VERSION, randomUUID(), 60000),
-        ...userIds.map((id) => this.cache.del(`user:${id}`)),
+        ...userIds.map((id) =>
+          this.cache.set(this.userVersionKey(id), randomUUID(), 0),
+        ),
       ]);
     } catch (error: unknown) {
       this.logger.warn({ userIds, error }, 'Failed to invalidate user cache');
