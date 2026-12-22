@@ -2,7 +2,13 @@ import { Module } from '@nestjs/common';
 import { NotificationModule } from './features/notification/notification.module.js';
 import { ConfigModule, ConfigType } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { accessTokenConfig, kafkaConfig } from '@app/common';
+import {
+  accessTokenConfig,
+  AppLoggerModule,
+  ClsAppModule,
+  kafkaConfig,
+  PrometheusAppModule,
+} from '@app/common';
 import { appConfig } from './configs/app.config.js';
 import { mongoConfig } from './configs/database.config.js';
 import { envConfig } from './configs/env.schema.js';
@@ -27,6 +33,9 @@ import { envConfig } from './configs/env.schema.js';
         authSource: 'admin',
       }),
     }),
+    ClsAppModule,
+    AppLoggerModule.forRoot('notification-service'),
+    PrometheusAppModule,
     NotificationModule,
   ],
 })

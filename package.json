@@ -43,6 +43,8 @@
     "@nestjs/websockets": "^11.2.9",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
+    "@prometheus-io/client": "^0.16.1",
+    "@willsoto/nestjs-prometheus": "^7.0.0",
     "bcrypt": "^6.0.0",
     "bullmq": "^6.3.11",
     "cache-manager": "^7.2.9",

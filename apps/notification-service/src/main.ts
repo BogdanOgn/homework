@@ -6,11 +6,16 @@ import { ValidationPipe } from '@nestjs/common';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import type { ConfigType } from '@nestjs/config';
 import { appConfig } from './configs/app.config.js';
+import { Logger } from 'nestjs-pino';
 
 async function bootstrap() {
-  const app = await NestFactory.create(NotificationServiceModule);
+  const app = await NestFactory.create(NotificationServiceModule, {
+    bufferLogs: true,
+  });
   const { brokers } = app.get<ConfigType<typeof kafkaConfig>>(kafkaConfig.KEY);
   const { port } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
+
+  app.useLogger(app.get(Logger));
 
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.KAFKA,

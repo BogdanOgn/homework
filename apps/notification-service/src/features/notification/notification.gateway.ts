@@ -13,6 +13,9 @@ import type {
   AuthSocket,
 } from './types/notification.types.js';
 import { AccessTokenService, type ITransferNotification } from '@app/common';
+import { InjectMetric } from '@willsoto/nestjs-prometheus';
+import { NOTIFICATION_WS_CONNECTIONS } from '../../constants/notification-metrics.constant.js';
+import { Gauge } from '@prometheus-io/client';
 
 @WebSocketGateway({
   namespace: 'notifications',
@@ -23,14 +26,18 @@ export class NotificationGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   private readonly logger = new Logger(NotificationGateway.name);
-  constructor(private readonly accessTokenService: AccessTokenService) {}
+  constructor(
+    private readonly accessTokenService: AccessTokenService,
+    @InjectMetric(NOTIFICATION_WS_CONNECTIONS)
+    private readonly connections: Gauge,
+  ) {}
 
   @WebSocketServer()
   private readonly server!: NotificationNamespace;
 
   afterInit(server: NotificationNamespace): void {
     this.logger.log(`Client init`);
-
+    this.connections.set(0);
     server.use((socket, next) => {
       void this.authUser(socket, next);
     });
@@ -38,7 +45,7 @@ export class NotificationGateway
 
   handleConnection(client: AuthSocket): void {
     this.logger.log(`Client connected - ${client.id}`);
-
+    this.connections.inc();
     void client.join(`user:${client.data.user.id}`);
 
     client.emit('connected', {
@@ -68,6 +75,7 @@ export class NotificationGateway
 
   handleDisconnect(client: AuthSocket): void {
     this.logger.log(`Client disconnected - ${client.id}`);
+    this.connections.dec();
   }
 
   @SubscribeMessage('ping')

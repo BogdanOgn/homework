@@ -9,6 +9,8 @@ import {
   Notification,
   NotificationSchema,
 } from './schemas/notification.schema.js';
+import { makeGaugeProvider } from '@willsoto/nestjs-prometheus';
+import { NOTIFICATION_WS_CONNECTIONS } from '../../constants/notification-metrics.constant.js';
 
 @Module({
   imports: [
@@ -22,6 +24,14 @@ import {
     PassportModule,
   ],
   controllers: [NotificationController],
-  providers: [NotificationGateway, JwtStrategy, NotificationService],
+  providers: [
+    NotificationGateway,
+    JwtStrategy,
+    NotificationService,
+    makeGaugeProvider({
+      name: NOTIFICATION_WS_CONNECTIONS,
+      help: 'Current number of connected notification sockets',
+    }),
+  ],
 })
 export class NotificationModule {}
