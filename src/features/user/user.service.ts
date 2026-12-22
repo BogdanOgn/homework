@@ -205,7 +205,10 @@ export class UserService {
     userId: string,
   ): Promise<UserUploadAvatarResponse> {
     let avatar:
-      UserUploadAvatarResponse | { hasLimit: true } | { isConflict: true };
+      | UserUploadAvatarResponse
+      | { hasLimit: true }
+      | { isConflict: true }
+      | { userNotFound: true };
 
     const images = await this.userRepository.findAvatarsByUserId({ userId });
 
@@ -221,6 +224,9 @@ export class UserService {
     try {
       avatar = await this.userRepository.avatarUpload(userId, path);
 
+      if ('userNotFound' in avatar) {
+        throw new NotFoundException('User not found');
+      }
       if ('hasLimit' in avatar) {
         throw new UnprocessableEntityException('Image upload limit exceeded');
       }

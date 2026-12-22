@@ -280,11 +280,24 @@ export class UserRepository {
     userId: string,
     path: string,
   ): Promise<
-    UserUploadAvatarResponse | { hasLimit: true } | { isConflict: true }
+    | UserUploadAvatarResponse
+    | { hasLimit: true }
+    | { isConflict: true }
+    | { userNotFound: true }
   > {
     return transactionWithRetry(() => {
       return this.prismaService.$transaction(
         async (tx) => {
+          const [user] = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM users
+            WHERE id = ${userId} AND deleted_at IS NULL
+            FOR UPDATE
+          `;
+
+          if (!user) {
+            return { userNotFound: true };
+          }
+
           const totalAvatars = await tx.avatar.count({
             where: { userId, deletedAt: null },
           });
