@@ -42,13 +42,13 @@ export type RequestUser = AuthorizedUser | RefreshAuthorizedUser;
 
 export type RequestWithUser = Request & { user?: RequestUser };
 
-export type deletedAvatarPaths = {
+export type DeletedAvatarPaths = {
   Key: string;
   id: string;
   cleanupStartedAt: Date;
 };
 
-export type findAllAvatarsProps = {
+export type FindAllAvatarsProps = {
   userId: string;
   currentUserId?: string;
   filters?: UserAvatarFilters;
@@ -63,3 +63,29 @@ export type UserBalanceTransferHistoryResponse = Omit<
 > & { sendedBalance: string } & Partial<
     Record<Exclude<HistoryMoneyField, 'sendedBalance'>, string>
   >;
+
+export type UserWriteResult = UserResponse | { userConflict: true };
+
+export type AvatarUploadResult =
+  | UserUploadAvatarResponse
+  | { hasLimit: true }
+  | { isConflict: true }
+  | { userNotFound: true };
+
+export type AvatarRestoreResult =
+  | UserUploadAvatarResponse
+  | { hasLimit: true }
+  | { isConflict: true }
+  | { avatarNotFound: true };
+
+export type BalanceTransferResult =
+  | IBalanceTransferResponse
+  | { balanceException: true }
+  | { idempotencyKeyException: true }
+  | { senderNotFound: true }
+  | { recipientNotFound: true }
+  | { isConflict: true }
+  | { recipientBalanceExceeded: true };
+
+export type ExistingTransferResult =
+  IBalanceTransferResponse | { idempotencyKeyException: true } | null;

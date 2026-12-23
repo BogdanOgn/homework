@@ -2,14 +2,19 @@ import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   AuthorizedUser,
-  deletedAvatarPaths,
-  findAllAvatarsProps,
+  AvatarRestoreResult,
+  AvatarUploadResult,
+  BalanceTransferResult,
+  DeletedAvatarPaths,
+  ExistingTransferResult,
+  FindAllAvatarsProps,
   IBalanceTransferResponse,
   ICreateUserData,
   UpdateUserData,
   UserResponse,
   UserResponseWithPassword,
   UserUploadAvatarResponse,
+  UserWriteResult,
 } from './types/user.types.js';
 import { UsersFiltersDto } from './dto/users-filters.dto.js';
 import { UsersListResponseDto } from './dto/users-list-response.dto.js';
@@ -47,9 +52,7 @@ export class UserRepository {
     this.AVATAR_CLEANUP_MS = avatarCleanupEnv.avatarsCleanupMs;
   }
 
-  async create(
-    dto: ICreateUserData,
-  ): Promise<UserResponse | { userConflict: true }> {
+  async create(dto: ICreateUserData): Promise<UserWriteResult> {
     const user = await this.prismaService.user
       .create({
         omit: {
@@ -205,10 +208,7 @@ export class UserRepository {
     });
   }
 
-  async update(
-    id: string,
-    dto: UpdateUserData,
-  ): Promise<UserResponse | { userConflict: true }> {
+  async update(id: string, dto: UpdateUserData): Promise<UserWriteResult> {
     const user = await this.prismaService.user
       .update({
         omit: {
@@ -251,7 +251,7 @@ export class UserRepository {
   async findAvatarsByUserId({
     userId,
     filters,
-  }: findAllAvatarsProps): Promise<UserUploadAvatarResponse[]> {
+  }: FindAllAvatarsProps): Promise<UserUploadAvatarResponse[]> {
     const hasDeleted = filters?.hasDeleted ? {} : { deletedAt: null };
 
     const avatars = await this.prismaService.avatar.findMany({
@@ -282,12 +282,7 @@ export class UserRepository {
   async avatarUpload(
     userId: string,
     path: string,
-  ): Promise<
-    | UserUploadAvatarResponse
-    | { hasLimit: true }
-    | { isConflict: true }
-    | { userNotFound: true }
-  > {
+  ): Promise<AvatarUploadResult> {
     return transactionWithRetry(() => {
       return this.prismaService.$transaction(
         async (tx) => {
@@ -346,12 +341,7 @@ export class UserRepository {
   async avatarRestore(
     avatarId: string,
     userId: string,
-  ): Promise<
-    | UserUploadAvatarResponse
-    | { hasLimit: true }
-    | { isConflict: true }
-    | { avatarNotFound: true }
-  > {
+  ): Promise<AvatarRestoreResult> {
     return transactionWithRetry(() => {
       return this.prismaService.$transaction(
         async (tx) => {
@@ -393,7 +383,7 @@ export class UserRepository {
     }, AVATAR_RESTORE_MAX_RETRY);
   }
 
-  async findAllPathsDeletedAvatar(take: number): Promise<deletedAvatarPaths[]> {
+  async findAllPathsDeletedAvatar(take: number): Promise<DeletedAvatarPaths[]> {
     const where = {
       deletedAt: { not: null, lte: this.getAvatarTTLCondition() },
       OR: [
@@ -511,15 +501,7 @@ export class UserRepository {
     recipientId: string,
     amount: string,
     idempotencyKey: string,
-  ): Promise<
-    | IBalanceTransferResponse
-    | { balanceException: true }
-    | { idempotencyKeyException: true }
-    | { senderNotFound: true }
-    | { recipientNotFound: true }
-    | { isConflict: true }
-    | { recipientBalanceExceeded: true }
-  > {
+  ): Promise<BalanceTransferResult> {
     const sendedBalance = new Prisma.Decimal(amount);
     try {
       return await transactionWithRetry(() => {
@@ -727,9 +709,7 @@ export class UserRepository {
     recipientId: string,
     sendedBalance: Prisma.Decimal,
     idempotencyKey: string,
-  ): Promise<
-    IBalanceTransferResponse | { idempotencyKeyException: true } | null
-  > {
+  ): Promise<ExistingTransferResult> {
     const existingTransaction = await client.balanceTransaction.findUnique({
       where: {
         senderId_idempotencyKey: {

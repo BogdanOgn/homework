@@ -13,8 +13,9 @@ import {
 import { UserRepository } from './user.repository.js';
 import type {
   AuthorizedUser,
-  deletedAvatarPaths,
-  findAllAvatarsProps,
+  AvatarUploadResult,
+  DeletedAvatarPaths,
+  FindAllAvatarsProps,
   IBalanceTransferResponse,
   ICreateUserData,
   UserResponse,
@@ -204,11 +205,7 @@ export class UserService {
     file: IUploadedMulterFile,
     userId: string,
   ): Promise<UserUploadAvatarResponse> {
-    let avatar:
-      | UserUploadAvatarResponse
-      | { hasLimit: true }
-      | { isConflict: true }
-      | { userNotFound: true };
+    let avatar: AvatarUploadResult;
 
     const images = await this.userRepository.findAvatarsByUserId({ userId });
 
@@ -319,7 +316,7 @@ export class UserService {
     userId,
     currentUserId,
     filters,
-  }: findAllAvatarsProps): Promise<UserUploadAvatarResponse[]> {
+  }: FindAllAvatarsProps): Promise<UserUploadAvatarResponse[]> {
     if (userId !== currentUserId && filters?.hasDeleted) {
       throw new ForbiddenException('Forbidden access');
     }
@@ -435,7 +432,7 @@ export class UserService {
     return await this.userRepository.getBalanceTransferHistory(filters, userId);
   }
 
-  async findAllPathsDeletedAvatar(take: number): Promise<deletedAvatarPaths[]> {
+  async findAllPathsDeletedAvatar(take: number): Promise<DeletedAvatarPaths[]> {
     return await this.userRepository.findAllPathsDeletedAvatar(take);
   }
 

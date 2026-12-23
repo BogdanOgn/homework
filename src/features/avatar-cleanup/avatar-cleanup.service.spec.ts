@@ -6,7 +6,7 @@ import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 import type { Queue } from 'bullmq';
 import { UserService } from '@features/user/user.service.js';
 import { ImagesService } from '@features/images/images.service.js';
-import type { deletedAvatarPaths } from '@features/user/types/user.types.js';
+import type { DeletedAvatarPaths } from '@features/user/types/user.types.js';
 import { AvatarCleanupService } from './avatar-cleanup.service.js';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
@@ -22,7 +22,7 @@ const config: ConfigType<typeof avatarCleanupConfig> = {
 const firstCleanupStartedAt = new Date('2026-10-23T03:00:00.000Z');
 const secondCleanupStartedAt = new Date('2026-10-23T03:00:01.000Z');
 
-const firstBatch: deletedAvatarPaths[] = [
+const firstBatch: DeletedAvatarPaths[] = [
   {
     id: 'avatar-1',
     Key: 'avatars/avatar-1.png',
@@ -35,7 +35,7 @@ const firstBatch: deletedAvatarPaths[] = [
   },
 ];
 
-const secondBatch: deletedAvatarPaths[] = [
+const secondBatch: DeletedAvatarPaths[] = [
   {
     id: 'avatar-3',
     Key: 'avatars/avatar-3.png',
