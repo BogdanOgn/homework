@@ -17,7 +17,8 @@ import KeyvRedis from '@keyv/redis';
 import { Keyv } from 'keyv';
 import { AvatarCleanupModule } from './features/avatar-cleanup/avatar-cleanup.module.js';
 import { randomUUID } from 'crypto';
-import { json, urlencoded, type Request, type Response } from 'express';
+import { urlencoded, type Request, type Response } from 'express';
+import { jsonBodyParser } from '@common/middleware/json-body-parser.middleware.js';
 import { SerializedRequest, SerializedResponse } from 'pino-std-serializers';
 import { envConfig } from '@configs/env.schema.js';
 import { appConfig } from '@configs/app.config.js';
@@ -125,6 +126,8 @@ import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(json(), urlencoded({ extended: true })).forRoutes('{*path}');
+    consumer
+      .apply(jsonBodyParser, urlencoded({ extended: true }))
+      .forRoutes('{*path}');
   }
 }

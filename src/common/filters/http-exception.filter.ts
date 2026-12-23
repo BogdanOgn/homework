@@ -12,22 +12,15 @@ import { Request, Response } from 'express';
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
-  catch(exception: HttpException, host: ArgumentsHost) {
+  catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
-    const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
-
-    const message =
-      exception instanceof HttpException
-        ? exception.message
-        : 'Internal server error';
-
-    const detail =
-      exception instanceof HttpException ? exception.getResponse() : undefined;
+    const httpError =
+      exception instanceof HttpException ? exception : undefined;
+    const status = httpError?.getStatus() ?? HttpStatus.INTERNAL_SERVER_ERROR;
+    const message = httpError?.message ?? 'Internal server error';
+    const detail = httpError?.getResponse();
     const errors =
       detail &&
       typeof detail === 'object' &&
@@ -38,7 +31,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
           )
         : undefined;
 
-    this.logger.error(message, exception);
+    const logData = { status, method: request.method, path: request.path };
+
+    if (status >= 500) {
+      this.logger.error(logData);
+    } else {
+      this.logger.warn(logData);
+    }
 
     response.status(status).json({
       statusCode: status,
