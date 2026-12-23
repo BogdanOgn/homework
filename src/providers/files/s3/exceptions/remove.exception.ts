@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 export class RemoveException extends BadRequestException {
-  constructor(message?: string) {
-    super(`${message || 'Something went wrong'}`);
+  constructor() {
+    super('Could not remove the file. Try again later.');
   }
 }

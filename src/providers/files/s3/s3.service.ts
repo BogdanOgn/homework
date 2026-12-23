@@ -21,7 +21,7 @@ export class S3Service extends IFileService implements OnModuleDestroy {
   private readonly AVATAR_ABORT_SIGNAL_MS: number;
 
   constructor(
-    @Inject(S3Lib) private readonly S3: AWS.S3,
+    @Inject(S3Lib) private readonly s3: AWS.S3,
     @Inject(S3Config.KEY) s3Env: ConfigType<typeof S3Config>,
     @Inject(avatarCleanupConfig.KEY)
     avatarCleanupEnv: ConfigType<typeof avatarCleanupConfig>,
@@ -35,119 +35,75 @@ export class S3Service extends IFileService implements OnModuleDestroy {
     const { folder, file, name } = dto;
     const path = `${folder}/${name}`;
 
-    this.logger.log('📁 Beginning of uploading file to bucket');
-
-    return new Promise((resolve, reject) => {
-      this.S3.putObject(
-        {
-          Bucket: this.bucketName,
-          Key: path,
-          Body: file.buffer,
-          ACL: 'public-read',
-          ContentType: file.mimetype,
-        },
-        (error: unknown) => {
-          if (!error) {
-            this.logger.log('✅ Uploading was successful');
-            resolve({
-              path,
-              fileName: name,
-            });
-          } else {
-            this.logger.error(`❌ File upload error with path: ${path}`);
-            reject(
-              new UploadException(
-                error instanceof Error ? error.message : undefined,
-              ),
-            );
-          }
-        },
+    try {
+      await this.s3.putObject({
+        Bucket: this.bucketName,
+        Key: path,
+        Body: file.buffer,
+        ACL: 'public-read',
+        ContentType: file.mimetype,
+      });
+    } catch (error: unknown) {
+      this.logger.error(
+        { path, code: error instanceof Error ? error.name : undefined },
+        'S3 upload failed',
       );
-    });
+      throw new UploadException();
+    }
+
+    return { path, fileName: name };
   }
 
-  async removeFile(dto: RemoveFilePayloadDto): Promise<void> {
-    const { path } = dto;
-
-    this.logger.log('🗑️ Beginning of removing file from bucket');
-
-    return new Promise((resolve, reject) => {
-      this.S3.deleteObject(
-        {
-          Bucket: this.bucketName,
-          Key: path,
-        },
-        (error: unknown) => {
-          if (!error) {
-            this.logger.log('✅ Removing was successful');
-            resolve();
-          } else {
-            this.logger.error(`❌ File remove error with path: ${path}`);
-            reject(
-              new RemoveException(
-                error instanceof Error ? error.message : undefined,
-              ),
-            );
-          }
-        },
+  async removeFile({ path }: RemoveFilePayloadDto): Promise<void> {
+    try {
+      await this.s3.deleteObject({ Bucket: this.bucketName, Key: path });
+    } catch (error: unknown) {
+      this.logger.error(
+        { path, code: error instanceof Error ? error.name : undefined },
+        'S3 removal failed',
       );
-    });
+      throw new RemoveException();
+    }
   }
 
-  async removeManyFiles(
-    dto: RemoveManyFilesPayloadDto,
-  ): Promise<IRemoveManyFilesResult> {
-    const { paths } = dto;
-
-    this.logger.log('🗑️ Beginning of removing file from bucket');
-
-    return await new Promise((resolve, reject) => {
-      this.S3.deleteObjects(
-        {
-          Bucket: this.bucketName,
-          Delete: {
-            Objects: paths,
-          },
-        },
-        {
-          abortSignal: AbortSignal.timeout(+this.AVATAR_ABORT_SIGNAL_MS),
-        },
-        (error: unknown, data) => {
-          if (!error) {
-            const deleted = (data?.Deleted ?? [])
-              .map(({ Key }) => Key)
-              .filter((key): key is string => key !== undefined);
-
-            const failed = (data?.Errors ?? [])
-              .map(({ Key }) => Key)
-              .filter((key): key is string => key !== undefined);
-
-            data?.Errors?.forEach(({ Key, Code, Message }) => {
-              this.logger.error(
-                { path: Key, code: Code, message: Message },
-                '❌ File remove error',
-              );
-            });
-
-            this.logger.log(
-              `✅ Removed ${deleted.length} of ${paths.length} files`,
-            );
-
-            resolve({ deleted, failed });
-          } else {
-            this.logger.error({ paths }, `❌ File remove error`);
-            reject(
-              new RemoveException(
-                error instanceof Error ? error.message : undefined,
-              ),
-            );
-          }
-        },
+  async removeManyFiles({
+    paths,
+  }: RemoveManyFilesPayloadDto): Promise<IRemoveManyFilesResult> {
+    let result: AWS.DeleteObjectsCommandOutput;
+    try {
+      result = await this.s3.deleteObjects(
+        { Bucket: this.bucketName, Delete: { Objects: paths } },
+        { abortSignal: AbortSignal.timeout(this.AVATAR_ABORT_SIGNAL_MS) },
       );
-    });
+    } catch (error: unknown) {
+      this.logger.error(
+        {
+          count: paths.length,
+          code: error instanceof Error ? error.name : undefined,
+        },
+        'S3 batch removal failed',
+      );
+      throw new RemoveException();
+    }
+
+    const deleted = (result.Deleted ?? [])
+      .map(({ Key }) => Key)
+      .filter((key) => key !== undefined);
+    const failed: string[] = [];
+
+    for (const { Key, Code } of result.Errors ?? []) {
+      this.logger.error({ path: Key, code: Code }, 'S3 removal failed');
+      if (Key !== undefined) failed.push(Key);
+    }
+
+    this.logger.log(
+      { deleted: deleted.length, total: paths.length },
+      'S3 batch removal completed',
+    );
+    return { deleted, failed };
   }
 
   onModuleDestroy(): void {
-    this.S3.destroy();
+    this.s3.destroy();
   }
 }
