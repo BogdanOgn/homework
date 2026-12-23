@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Min } from 'class-validator';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export class UserActiveFiltersDto {
   @ApiPropertyOptional({
@@ -10,12 +10,16 @@ export class UserActiveFiltersDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  @Max(100)
+  @Min(18)
   minAge?: number;
 
   @ApiPropertyOptional({ description: 'User max age', default: 34 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  @Max(100)
+  @Min(18)
   maxAge?: number;
 
   @ApiPropertyOptional({
@@ -26,6 +30,7 @@ export class UserActiveFiltersDto {
   @IsOptional()
   @Min(1)
   @IsInt()
+  @Max(1000)
   page?: number;
 
   @ApiPropertyOptional({
@@ -36,5 +41,6 @@ export class UserActiveFiltersDto {
   @IsOptional()
   @Min(1)
   @IsInt()
+  @Max(1000)
   pageSize?: number;
 }
