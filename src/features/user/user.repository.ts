@@ -29,8 +29,10 @@ import {
 } from './constants/max-retry.constant.js';
 import { transactionWithRetry } from '../../common/helpers/transaction-with-retry.helper.js';
 import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
+import { MAX_BALANCE } from './constants/balance.constant.js';
 
 class TransferRecipientNotFoundError extends Error {}
+class TransferRecipientBalanceExceededError extends Error {}
 
 @Injectable()
 export class UserRepository {
@@ -514,6 +516,7 @@ export class UserRepository {
     | { senderNotFound: true }
     | { recipientNotFound: true }
     | { isConflict: true }
+    | { recipientBalanceExceeded: true }
   > {
     try {
       return await transactionWithRetry(() => {
@@ -557,11 +560,24 @@ export class UserRepository {
                   increment: sendedBalance,
                 },
               },
-              where: { id: recipientId, deletedAt: null },
+              where: {
+                id: recipientId,
+                deletedAt: null,
+                balance: { lte: MAX_BALANCE.minus(sendedBalance) },
+              },
             });
 
             if (!recipientUpdated) {
-              throw new TransferRecipientNotFoundError();
+              const recipient = await tx.user.findFirst({
+                where: { id: recipientId, deletedAt: null },
+                select: { id: true },
+              });
+
+              if (!recipient) {
+                throw new TransferRecipientNotFoundError();
+              }
+
+              throw new TransferRecipientBalanceExceededError();
             }
 
             const balanceHistory = await tx.balanceTransaction.create({
@@ -589,6 +605,9 @@ export class UserRepository {
     } catch (error: unknown) {
       if (error instanceof TransferRecipientNotFoundError) {
         return { recipientNotFound: true };
+      }
+      if (error instanceof TransferRecipientBalanceExceededError) {
+        return { recipientBalanceExceeded: true };
       }
 
       if (error instanceof Prisma.PrismaClientKnownRequestError) {

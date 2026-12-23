@@ -412,6 +412,12 @@ export class UserService {
       throw new ConflictException('Retry the transfer');
     }
 
+    if ('recipientBalanceExceeded' in transfer) {
+      throw new ConflictException(
+        'Transfer would exceed the recipient balance limit',
+      );
+    }
+
     await this.invalidateUserCache(userId, recipientId);
 
     this.logger.log(
