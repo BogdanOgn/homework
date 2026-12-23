@@ -128,12 +128,19 @@ describe('UserService', () => {
         recipientLogin: 'Bob',
       });
 
+      const idempotencyKey = '6d2f8e4a-1b3c-4e5f-8a7b-9c0d1e2f3a4b';
       await userService.balanceTransfer(
-        { recipientId, balance: 1 },
+        { recipientId, balance: '1.00' },
         userId,
-        '6d2f8e4a-1b3c-4e5f-8a7b-9c0d1e2f3a4b',
+        idempotencyKey,
       );
 
+      expect(userRepository.balanceTransfer).toHaveBeenCalledWith(
+        userId,
+        recipientId,
+        '1.00',
+        idempotencyKey,
+      );
       expect(await cache.get(versionKey)).toBeTypeOf('string');
       expect(await cache.get(`user:${recipientId}:version`)).toBeTypeOf(
         'string',

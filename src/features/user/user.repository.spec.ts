@@ -103,13 +103,13 @@ describe('UserRepository', () => {
         userRepository.balanceTransfer(
           senderId,
           recipientId,
-          50,
+          '50.00',
           idempotencyKey,
         ),
         userRepository.balanceTransfer(
           senderId,
           recipientId,
-          50,
+          '50.00',
           idempotencyKey,
         ),
       ]);

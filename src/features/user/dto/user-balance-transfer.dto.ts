@@ -1,14 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsNumber, IsPositive, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, Matches } from 'class-validator';
+import { BALANCE_PATTERN } from '../constants/balance.constant.js';
 
 export class UserBalanceTransferDto {
   @ApiProperty({
-    description: 'User account balance',
-    example: 50.45,
+    description:
+      'Transfer amount as a positive decimal string with up to 2 decimal places',
+    example: '50.45',
+    pattern: BALANCE_PATTERN.source,
   })
-  @IsPositive()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  balance!: number;
+  @IsString()
+  @Matches(BALANCE_PATTERN, {
+    message: 'Amount must be positive with up to 2 decimal places',
+  })
+  balance!: string;
 
   @ApiProperty({
     description: 'Recipient user id',

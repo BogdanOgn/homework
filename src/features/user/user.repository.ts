@@ -507,7 +507,7 @@ export class UserRepository {
   async balanceTransfer(
     senderId: string,
     recipientId: string,
-    sendedBalance: number,
+    amount: string,
     idempotencyKey: string,
   ): Promise<
     | IBalanceTransferResponse
@@ -518,6 +518,7 @@ export class UserRepository {
     | { isConflict: true }
     | { recipientBalanceExceeded: true }
   > {
+    const sendedBalance = new Prisma.Decimal(amount);
     try {
       return await transactionWithRetry(() => {
         return this.prismaService.$transaction(
@@ -722,7 +723,7 @@ export class UserRepository {
     client: Prisma.TransactionClient,
     senderId: string,
     recipientId: string,
-    sendedBalance: number,
+    sendedBalance: Prisma.Decimal,
     idempotencyKey: string,
   ): Promise<
     IBalanceTransferResponse | { idempotencyKeyException: true } | null
