@@ -33,6 +33,7 @@ import { UserUploadAvatarResponseDto } from '../dto/user-upload-avatar-response.
 import { UserUploadAvatarDto } from '../dto/user-upload-avatar.dto.js';
 import { UserBalanceTransferResponseDto } from '../dto/user-balance-transfer-response.dto.js';
 import { UserBalanceTransferHistoryListResponseDto } from '../dto/user-balance-transfer-history-list-response.dto.js';
+import { MAX_AVATAR_SIZE } from '../constants/avatar.constant.js';
 
 export const ApiMe = () => {
   return applyDecorators(
@@ -153,7 +154,7 @@ export const ApiAvatarUpload = () => {
     ApiBadGatewayResponse({ description: 'The file could not be uploaded' }),
     ApiCreatedResponse({ type: UserUploadAvatarResponseDto }),
     UseInterceptors(
-      FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
+      FileInterceptor('file', { limits: { fileSize: MAX_AVATAR_SIZE + 1 } }),
     ),
     ApiConsumes('multipart/form-data'),
     ApiBody({
