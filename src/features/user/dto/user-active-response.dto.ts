@@ -19,13 +19,6 @@ export class UserActiveResponseDto {
   login!: string;
 
   @ApiProperty({
-    description: 'User email',
-    example: 'johndoe@gmail.com',
-  })
-  @IsString()
-  email!: string;
-
-  @ApiProperty({
     description: 'User age',
     example: 24,
   })

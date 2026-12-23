@@ -86,6 +86,7 @@ export class UserRepository {
           password: true,
           role: true,
           balance: true,
+          email: true,
         },
         where,
         include: {
@@ -475,6 +476,7 @@ export class UserRepository {
           password: true,
           role: true,
           balance: true,
+          email: true,
         },
         where,
 
