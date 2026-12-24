@@ -169,6 +169,15 @@ export class UserRepository {
           deletedAt: new Date(),
         },
       });
+      await tx.avatar.updateMany({
+        where: {
+          userId: id,
+          deletedAt: null,
+        },
+        data: {
+          deletedAt: new Date(),
+        },
+      });
       await tx.refreshToken.deleteMany({
         where: { userId: id },
       });

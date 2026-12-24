@@ -42,6 +42,7 @@ export class AvatarRepository {
       where: {
         userId,
         ...hasDeleted,
+        user: { deletedAt: null },
       },
     });
 
