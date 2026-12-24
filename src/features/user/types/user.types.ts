@@ -10,7 +10,7 @@ export interface ICreateUserData {
   aboutDescription?: string | null;
 }
 
-export type UpdateUserData = Partial<ICreateUserData>;
+export type UpdateUserData = Partial<Omit<ICreateUserData, 'password'>>;
 
 export type PublicUserResponseWithAvatars = PublicUserResponse & {
   avatars: UploadAvatarResponse[];

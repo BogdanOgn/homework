@@ -1,6 +1,7 @@
 import { Body, Controller, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthorizedUserData } from '@auth/decorators/authorized-user-data.decorator.js';
+import { NonEmptyPatchPipe } from '@common/pipes/non-empty-patch.pipe.js';
 import { UserService } from './user.service.js';
 import {
   ApiMe,
@@ -45,7 +46,7 @@ export class UserController {
 
   @ApiUpdate()
   async update(
-    @Body() dto: UserUpdateDto,
+    @Body(NonEmptyPatchPipe) dto: UserUpdateDto,
     @AuthorizedUserData('id') userId: string,
   ): Promise<UserResponse> {
     return await this.userService.update(userId, dto);

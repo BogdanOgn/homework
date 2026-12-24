@@ -9,16 +9,20 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiBody,
+  ApiExtraModels,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiUnauthorizedResponse,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { AccessTokenAuthorization } from '@auth/decorators/authorization.decorator.js';
 import { UserResponseDto } from '@features/user/dto/user-response.dto.js';
 import { UsersListResponseDto } from '../dto/users-list-response.dto.js';
+import { UserUpdateDto } from '../dto/user-update.dto.js';
 
 export const ApiMe = (): MethodDecorator => {
   return applyDecorators(
@@ -75,6 +79,15 @@ export const ApiUpdate = (): MethodDecorator => {
     ApiOperation({
       summary: 'Update user',
     }),
+    ApiExtraModels(UserUpdateDto),
+    ApiBody({
+      schema: {
+        type: 'object',
+        minProperties: 1,
+        allOf: [{ $ref: getSchemaPath(UserUpdateDto) }],
+      },
+    }),
+    ApiBadRequestResponse({ description: 'Empty or invalid profile update' }),
     ApiUnauthorizedResponse({ description: 'Unauthorized' }),
     ApiForbiddenResponse({ description: 'Forbidden access' }),
     ApiOkResponse({ type: UserResponseDto }),

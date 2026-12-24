@@ -1,7 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Server } from 'node:http';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import {
+  type ExecutionContext,
+  type INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AccessTokenGuard } from '@auth/guards/auth.guard.js';
+import { RoleGuard } from '@auth/guards/roles.guard.js';
 import { Prisma } from '@generated/prisma/client.js';
-import type { UserResponse } from './types/user.types.js';
+import type { RequestWithUser, UserResponse } from './types/user.types.js';
 import { Role } from '@generated/prisma/enums.js';
 import { UserController } from './user.controller.js';
 import { UserService } from './user.service.js';
@@ -43,10 +60,11 @@ const updateDto = { login: 'new login' };
 const updated = { ...userResponse, login: 'new login' };
 
 describe('UserController', () => {
+  let app: INestApplication<Server>;
   let userController: UserController;
   let userService: UserService;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [UserController],
       providers: [
@@ -60,10 +78,40 @@ describe('UserController', () => {
           },
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(AccessTokenGuard)
+      .useValue({
+        canActivate(ctx: ExecutionContext) {
+          ctx.switchToHttp().getRequest<RequestWithUser>().user = {
+            id: userId,
+            role: Role.USER,
+          };
+          return true;
+        },
+      })
+      .overrideGuard(RoleGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({
+        transform: true,
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      }),
+    );
+    await app.init();
     userController = moduleRef.get(UserController);
     userService = moduleRef.get(UserService);
+  });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   describe('findAll', () => {
@@ -86,14 +134,41 @@ describe('UserController', () => {
     });
   });
 
-  describe('update', () => {
-    it('update user', async () => {
-      vi.mocked(userService.update).mockResolvedValue(updated);
+  describe('PATCH /user', () => {
+    it('rejects a missing body before calling the service', async () => {
+      await request(app.getHttpServer()).patch('/user').expect(400);
+      expect(userService.update).not.toHaveBeenCalled();
+    });
 
-      await expect(userController.update(updateDto, userId)).resolves.toBe(
-        updated,
+    it.each([
+      {},
+      { login: null },
+      { email: null },
+      { age: null },
+      { login: '   ' },
+      { age: 17 },
+      { password: 'forbidden' },
+      { login: 'user', balance: '100.00' },
+      { id: userId },
+      { role: Role.ADMIN },
+    ])('rejects invalid changes %o', async (body) => {
+      await request(app.getHttpServer()).patch('/user').send(body).expect(400);
+      expect(userService.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ login: '  new login  ' }, updateDto],
+      [{ email: '  User@Example.com ' }, { email: 'user@example.com' }],
+      [{ age: 18 }, { age: 18 }],
+      [{ aboutDescription: null }, { aboutDescription: null }],
+      [{ aboutDescription: '  ' }, { aboutDescription: null }],
+    ])('accepts a partial update %o', async (body, expected) => {
+      vi.mocked(userService.update).mockResolvedValue(updated);
+      await request(app.getHttpServer()).patch('/user').send(body).expect(200);
+      expect(userService.update).toHaveBeenCalledExactlyOnceWith(
+        userId,
+        expected,
       );
-      expect(userService.update).toHaveBeenCalledWith(userId, updateDto);
     });
   });
 
