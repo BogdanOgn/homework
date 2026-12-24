@@ -1,13 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
-import { S3Config } from '@configs/s3.config.js';
 import { generateFileMock } from '../__mocks__/generate-file-mock.js';
 import { S3Lib } from './constants/do-spaces-service-lib.constant.js';
 import { RemoveException } from './exceptions/remove.exception.js';
 import { UploadException } from './exceptions/upload.exception.js';
 import { S3Service } from './s3.service.js';
+import { S3Config } from '@config/s3.config.js';
+import { avatarCleanupConfig } from '@config/avatar-cleanup.config.js';
 
 describe('S3Service', () => {
   const s3 = {

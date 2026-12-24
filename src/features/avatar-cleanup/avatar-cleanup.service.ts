@@ -8,8 +8,8 @@ import type {
 } from './types/avatar.types.js';
 import { type ConfigType } from '@nestjs/config';
 import { CronJob } from 'cron';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 import { AvatarService } from '@features/avatar/avatar.service.js';
+import { avatarCleanupConfig } from '@config/avatar-cleanup.config.js';
 
 @Injectable()
 export class AvatarCleanupService {

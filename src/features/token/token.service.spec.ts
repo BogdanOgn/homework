@@ -9,8 +9,8 @@ import { TokenRepository } from './token.repository.js';
 import { hashToken } from './utils/hash-token.util.js';
 import { ITokenPayload } from './types/token.types.js';
 import type { ConfigType } from '@nestjs/config';
-import { appConfig } from '@configs/app.config.js';
-import { JWTConfig } from '@configs/jwt.config.js';
+import { JWTConfig } from '@config/jwt.config.js';
+import { appConfig } from '@config/app.config.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 

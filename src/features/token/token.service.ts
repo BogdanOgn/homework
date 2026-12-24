@@ -14,8 +14,8 @@ import { ITokenPayload, ITokensResponse } from './types/token.types.js';
 import { TokenRepository } from './token.repository.js';
 import { hashToken } from './utils/hash-token.util.js';
 import { randomUUID } from 'crypto';
-import { JWTConfig } from '@configs/jwt.config.js';
-import { appConfig } from '@configs/app.config.js';
+import { JWTConfig } from '@config/jwt.config.js';
+import { appConfig } from '@config/app.config.js';
 
 @Injectable()
 export class TokenService {

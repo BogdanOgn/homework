@@ -14,7 +14,7 @@ export default defineConfig({
     alias: {
       '@auth': resolve(root, 'src/auth'),
       '@common': resolve(root, 'src/common'),
-      '@configs': resolve(root, 'src/configs'),
+      '@config': resolve(root, 'src/config'),
       '@features': resolve(root, 'src/features'),
       '@generated': resolve(root, 'src/generated'),
       '@providers': resolve(root, 'src/providers'),

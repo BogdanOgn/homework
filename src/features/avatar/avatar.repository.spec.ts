@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 import { PrismaService } from '@features/prisma/prisma.service.js';
 import { AvatarRepository } from './avatar.repository.js';
+import { avatarCleanupConfig } from '@config/avatar-cleanup.config.js';
 
 describe('AvatarRepository', () => {
   let repository: AvatarRepository;

@@ -5,10 +5,10 @@ import { SwaggerModule } from '@nestjs/swagger';
 import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import cookieParser from 'cookie-parser';
-import { getSwaggerConfig } from './configs/swagger.config.js';
+import { getSwaggerConfig } from './config/swagger.config.js';
 import { HttpExceptionFilter } from '@common/filters/http-exception.filter.js';
 import { ConfigType } from '@nestjs/config';
-import { appConfig } from '@configs/app.config.js';
+import { appConfig } from './config/app.config.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {

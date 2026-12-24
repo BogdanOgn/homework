@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { ConfigType } from '@nestjs/config';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 import { AvatarService } from '@features/avatar/avatar.service.js';
 import { ImagesService } from '@features/images/images.service.js';
 import type { DeletedAvatarPaths } from '@features/avatar/types/avatar.types.js';
@@ -10,6 +9,7 @@ import { AvatarCleanupService } from './avatar-cleanup.service.js';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import type { CleanupQueue } from './types/avatar.types.js';
+import { avatarCleanupConfig } from '@config/avatar-cleanup.config.js';
 
 const config: ConfigType<typeof avatarCleanupConfig> = {
   avatarsDeleteSize: 2,

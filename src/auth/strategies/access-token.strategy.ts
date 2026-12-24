@@ -5,7 +5,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { AuthService } from '../auth.service.js';
 import type { AuthorizedUser } from '@features/user/types/user.types.js';
 import { ITokenPayload } from '@features/token/types/token.types.js';
-import { JWTConfig } from '@configs/jwt.config.js';
+import { JWTConfig } from '@config/jwt.config.js';
 
 @Injectable()
 export class AccessTokenStrategy extends PassportStrategy(Strategy, 'jwt') {

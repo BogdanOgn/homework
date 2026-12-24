@@ -25,7 +25,7 @@
     "paths": {
       "@auth/*": ["./src/auth/*"],
       "@common/*": ["./src/common/*"],
-      "@configs/*": ["./src/configs/*"],
+      "@config/*": ["./src/config/*"],
       "@features/*": ["./src/features/*"],
       "@generated/*": ["./src/generated/*"],
       "@providers/*": ["./src/providers/*"]

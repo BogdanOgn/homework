@@ -6,8 +6,6 @@ import {
   AVATAR_RESTORE_MAX_RETRY,
   AVATAR_UPLOAD_MAX_RETRY,
 } from './constants/max-retry.constant.js';
-import { transactionWithRetry } from '../../common/helpers/transaction-with-retry.helper.js';
-import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
 import { MAX_ACTIVE_AVATARS } from './constants/avatar.constant.js';
 import { SORT_ORDER } from '@common/enums/sort-order.enum.js';
 import { Prisma } from '@generated/prisma/client.js';
@@ -18,6 +16,8 @@ import {
   FindAllAvatarsProps,
   UploadAvatarResponse,
 } from './types/avatar.types.js';
+import { avatarCleanupConfig } from '@config/avatar-cleanup.config.js';
+import { transactionWithRetry } from '@common/helpers/transaction-with-retry.helper.js';
 
 @Injectable()
 export class AvatarRepository {
