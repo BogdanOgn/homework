@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt, IsString } from 'class-validator';
-import { UserUploadAvatarResponseDto } from './user-upload-avatar-response.dto.js';
-import { UserUploadAvatarResponse } from '../types/user.types.js';
+import { UploadAvatarResponseDto } from '@features/avatar/dto/upload-avatar-response.dto.js';
+import type { UploadAvatarResponse } from '@features/avatar/types/avatar.types.js';
 
 export class UserResponseDto {
   @ApiProperty({
@@ -69,7 +69,7 @@ export class UserResponseDto {
 
   @ApiPropertyOptional({
     description: 'Users avatars',
-    type: [UserUploadAvatarResponseDto],
+    type: [UploadAvatarResponseDto],
   })
-  avatars?: UserUploadAvatarResponse[];
+  avatars?: UploadAvatarResponse[];
 }

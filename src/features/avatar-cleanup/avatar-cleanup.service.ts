@@ -1,5 +1,4 @@
 import { ImagesService } from '@features/images/images.service.js';
-import { UserService } from '@features/user/user.service.js';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
@@ -10,6 +9,7 @@ import type {
 import { type ConfigType } from '@nestjs/config';
 import { CronJob } from 'cron';
 import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
+import { AvatarService } from '@features/avatar/avatar.service.js';
 
 @Injectable()
 export class AvatarCleanupService {
@@ -21,7 +21,7 @@ export class AvatarCleanupService {
     @Inject(avatarCleanupConfig.KEY)
     avatarCleanupEnv: ConfigType<typeof avatarCleanupConfig>,
     private schedulerRegistry: SchedulerRegistry,
-    private readonly userService: UserService,
+    private readonly avatarService: AvatarService,
     private readonly imagesService: ImagesService,
   ) {
     this.AVATARS_DELETE_SIZE = avatarCleanupEnv.avatarsDeleteSize;
@@ -55,7 +55,7 @@ export class AvatarCleanupService {
     let removedAvatars = 0;
 
     while (true) {
-      const avatars = await this.userService.findAllPathsDeletedAvatar(
+      const avatars = await this.avatarService.findAllPathsDeletedAvatar(
         +this.AVATARS_DELETE_SIZE,
       );
 
@@ -67,30 +67,26 @@ export class AvatarCleanupService {
         paths: avatarPaths,
       });
 
-      if (!deletedAvatars.deleted.length) {
-        throw new Error(
-          `Failed remove avatars: ${deletedAvatars.failed.length}/${avatars.length} failed`,
-        );
-      }
-
       const deletedKeys = new Set(deletedAvatars.deleted);
 
-      const cofirmedAvatars = avatars.filter(({ Key }) => deletedKeys.has(Key));
+      const confirmedAvatars = avatars.filter(({ Key }) =>
+        deletedKeys.has(Key),
+      );
 
-      if (cofirmedAvatars.length) {
-        const ids = cofirmedAvatars.map(({ id }) => id);
-        await this.userService.clearAllDeletedAvatar(
+      if (confirmedAvatars.length) {
+        const ids = confirmedAvatars.map(({ id }) => id);
+        await this.avatarService.clearAllDeletedAvatar(
           ids,
-          cofirmedAvatars[0].cleanupStartedAt,
+          confirmedAvatars[0].cleanupStartedAt,
         );
       }
-      if (cofirmedAvatars.length < avatars.length) {
+      if (confirmedAvatars.length < avatars.length) {
         throw new Error(
-          `Failed remove avatars: ${cofirmedAvatars.length}/${avatars.length} failed`,
+          `Failed remove avatars: ${avatars.length - confirmedAvatars.length}/${avatars.length} failed`,
         );
       }
 
-      removedAvatars += cofirmedAvatars.length;
+      removedAvatars += confirmedAvatars.length;
     }
 
     return { deletedLength: removedAvatars };

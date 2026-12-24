@@ -1,16 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { UserBalanceTransferHistoryResponse } from '../types/user.types.js';
-import { UserBalanceTransferHistoryResponseDto } from './user-balance-transfer-history-response.dto.js';
+import { BalanceTransferHistoryResponseDto } from './balance-transfer-history-response.dto.js';
+import { BalanceTransferHistoryResponse } from '../types/balance.types.js';
 
-export class UserBalanceTransferHistoryListResponseDto {
+export class BalanceTransferHistoryListResponseDto {
   @ApiProperty({
     description: 'history page',
-    type: [UserBalanceTransferHistoryResponseDto],
+    type: [BalanceTransferHistoryResponseDto],
   })
-  history!: UserBalanceTransferHistoryResponse[];
+  history!: BalanceTransferHistoryResponse[];
 
   @ApiProperty({
-    description: 'total users matched by filters',
+    description: 'Total transfers matching the filters',
     example: 42,
   })
   total!: number;

@@ -6,7 +6,7 @@ import { createCache } from 'cache-manager';
 import * as bcrypt from 'bcrypt';
 import { UserService } from './user.service.js';
 import { UserRepository } from './user.repository.js';
-import { ImagesService } from '@features/images/images.service.js';
+import { UserCacheService } from './user-cache.service.js';
 import { UserUpdateDto } from './dto/user-update.dto.js';
 import { UserUpdatePasswordDto } from './dto/user-update-password.dto.js';
 import type { UserResponse } from './types/user.types.js';
@@ -50,24 +50,41 @@ describe('UserService', () => {
         {
           provide: UserRepository,
           useValue: {
+            findMany: vi.fn(),
+            findActiveUsers: vi.fn(),
             findById: vi.fn(),
-            balanceTransfer: vi.fn(),
             update: vi.fn(),
             findByIdWithPassword: vi.fn(),
             updatePassword: vi.fn(),
             softDeletewithToken: vi.fn(),
           },
         },
-        {
-          provide: ImagesService,
-          useValue: {},
-        },
+        UserCacheService,
       ],
     }).compile();
 
     userService = moduleRef.get(UserService);
     userRepository = moduleRef.get(UserRepository);
     cache = moduleRef.get(CACHE_MANAGER);
+  });
+
+  it('caches the two lists separately and invalidates both on update', async () => {
+    const list = { users: [], page: 1, pageSize: 10, pages: 0, total: 0 };
+    vi.mocked(userRepository.findMany).mockResolvedValue(list);
+    vi.mocked(userRepository.findActiveUsers).mockResolvedValue(list);
+    vi.mocked(userRepository.update).mockResolvedValue(userResponse);
+
+    const loadLists = () =>
+      Promise.all([userService.findMany({}), userService.findActiveUsers({})]);
+    await loadLists();
+    await loadLists();
+    expect(userRepository.findMany).toHaveBeenCalledTimes(1);
+    expect(userRepository.findActiveUsers).toHaveBeenCalledTimes(1);
+
+    await userService.update(userId, { login: 'new login' });
+    await loadLists();
+    expect(userRepository.findMany).toHaveBeenCalledTimes(2);
+    expect(userRepository.findActiveUsers).toHaveBeenCalledTimes(2);
   });
 
   describe('findMe', () => {
@@ -112,39 +129,6 @@ describe('UserService', () => {
         NotFoundException,
       );
       expect(await cache.get(`user:${userId}:0`)).toBeUndefined();
-    });
-  });
-
-  describe('balanceTransfer', () => {
-    it('changes the profile versions for both participants', async () => {
-      const recipientId = '0b7c1f52-3a4e-4d8b-9c61-2f5e8a9d4b17';
-      vi.mocked(userRepository.findById)
-        .mockResolvedValueOnce(userResponse)
-        .mockResolvedValueOnce({ ...userResponse, id: recipientId });
-      vi.mocked(userRepository.balanceTransfer).mockResolvedValue({
-        oldBalance: '5.00',
-        newBalance: '4.00',
-        senderLogin: userResponse.login,
-        recipientLogin: 'Bob',
-      });
-
-      const idempotencyKey = '6d2f8e4a-1b3c-4e5f-8a7b-9c0d1e2f3a4b';
-      await userService.balanceTransfer(
-        { recipientId, balance: '1.00' },
-        userId,
-        idempotencyKey,
-      );
-
-      expect(userRepository.balanceTransfer).toHaveBeenCalledWith(
-        userId,
-        recipientId,
-        '1.00',
-        idempotencyKey,
-      );
-      expect(await cache.get(versionKey)).toBeTypeOf('string');
-      expect(await cache.get(`user:${recipientId}:version`)).toBeTypeOf(
-        'string',
-      );
     });
   });
 

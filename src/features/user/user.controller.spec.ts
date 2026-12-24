@@ -25,8 +25,14 @@ const userResponse: UserResponse = {
 
 const filters: UsersFiltersDto = { page: 1, pageSize: 10 };
 
+const {
+  email: _email,
+  role: _role,
+  balance: _balance,
+  ...publicUser
+} = userResponse;
 const findAllResult: UsersListResponseDto = {
-  users: [{ ...userResponse, avatars: [] }],
+  users: [{ ...publicUser, avatars: [] }],
   total: 42,
   pageSize: 10,
   page: 1,

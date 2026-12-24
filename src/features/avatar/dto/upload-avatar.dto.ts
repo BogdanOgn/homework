@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { IUploadedMulterFile } from '@providers/files/s3/interfaces/upload-file.interface.js';
 
-export class UserUploadAvatarDto {
+export class UploadAvatarDto {
   @ApiProperty({
     type: 'string',
     format: 'binary',

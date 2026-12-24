@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString } from 'class-validator';
 
-export class UserBalanceTransferResponseDto {
+export class BalanceTransferResponseDto {
   @ApiProperty({
     description: 'Old sender user balance',
     example: '150.00',

@@ -27,6 +27,8 @@ import { redisConfig } from '@configs/redis.config.js';
 import { JWTConfig } from '@configs/jwt.config.js';
 import { S3Config } from '@configs/s3.config.js';
 import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
+import { BalanceModule } from '@features/balance/balance.module.js';
+import { AvatarModule } from '@features/avatar/avatar.module.js';
 
 @Module({
   imports: [
@@ -110,6 +112,8 @@ import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
     }),
     PrismaModule,
     UserModule,
+    BalanceModule,
+    AvatarModule,
     AuthModule,
     TokenModule,
     FilesModule,

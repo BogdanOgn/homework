@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, Matches } from 'class-validator';
 import { BALANCE_PATTERN } from '../constants/balance.constant.js';
 
-export class UserBalanceTransferDto {
+export class BalanceTransferDto {
   @ApiProperty({
     description:
       'Transfer amount as a positive decimal string with up to 2 decimal places',

@@ -9,11 +9,11 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { SORT_ORDER } from '../enums/sort-order.enum.js';
 import { Type } from 'class-transformer';
-import { SORT_BY_BALANCE_TRANSFERS } from '../enums/sort-by.enum.js';
+import { SORT_ORDER } from '@common/enums/sort-order.enum.js';
+import { SORT_BY_BALANCE_TRANSFERS } from '@common/enums/sort-by.enum.js';
 
-export class UserBalanceTransferHistoryFiltersDto {
+export class BalanceTransferHistoryFiltersDto {
   @ApiPropertyOptional({
     description: 'Search user by login',
     default: 'user',

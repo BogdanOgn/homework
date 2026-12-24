@@ -3,9 +3,9 @@ import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { ConfigType } from '@nestjs/config';
 import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
-import { UserService } from '@features/user/user.service.js';
+import { AvatarService } from '@features/avatar/avatar.service.js';
 import { ImagesService } from '@features/images/images.service.js';
-import type { DeletedAvatarPaths } from '@features/user/types/user.types.js';
+import type { DeletedAvatarPaths } from '@features/avatar/types/avatar.types.js';
 import { AvatarCleanupService } from './avatar-cleanup.service.js';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
@@ -46,7 +46,7 @@ const secondBatch: DeletedAvatarPaths[] = [
 describe('AvatarCleanupService', () => {
   let avatarCleanupService: AvatarCleanupService;
   let avatarsQueue: CleanupQueue;
-  let userService: UserService;
+  let avatarService: AvatarService;
   let imagesService: ImagesService;
   let schedulerRegistry: SchedulerRegistry;
 
@@ -71,7 +71,7 @@ describe('AvatarCleanupService', () => {
           useValue: config,
         },
         {
-          provide: UserService,
+          provide: AvatarService,
           useValue: {
             findAllPathsDeletedAvatar: vi.fn(),
             clearAllDeletedAvatar: vi.fn(),
@@ -88,7 +88,7 @@ describe('AvatarCleanupService', () => {
 
     avatarCleanupService = moduleRef.get(AvatarCleanupService);
     avatarsQueue = moduleRef.get(getQueueToken('avatars'));
-    userService = moduleRef.get(UserService);
+    avatarService = moduleRef.get(AvatarService);
     imagesService = moduleRef.get(ImagesService);
     schedulerRegistry = moduleRef.get(SchedulerRegistry);
   });
@@ -128,19 +128,19 @@ describe('AvatarCleanupService', () => {
 
   describe('clearDeletedAvatars', () => {
     it('return zero when there are no deleted avatars', async () => {
-      vi.mocked(userService.findAllPathsDeletedAvatar).mockResolvedValue([]);
+      vi.mocked(avatarService.findAllPathsDeletedAvatar).mockResolvedValue([]);
 
       await expect(avatarCleanupService.clearDeletedAvatars()).resolves.toEqual(
         { deletedLength: 0 },
       );
 
-      expect(userService.findAllPathsDeletedAvatar).toHaveBeenCalledWith(2);
+      expect(avatarService.findAllPathsDeletedAvatar).toHaveBeenCalledWith(2);
       expect(imagesService.removeManyImage).not.toHaveBeenCalled();
-      expect(userService.clearAllDeletedAvatar).not.toHaveBeenCalled();
+      expect(avatarService.clearAllDeletedAvatar).not.toHaveBeenCalled();
     });
 
     it('remove deleted avatars in batches until none left', async () => {
-      vi.mocked(userService.findAllPathsDeletedAvatar)
+      vi.mocked(avatarService.findAllPathsDeletedAvatar)
         .mockResolvedValueOnce(firstBatch)
         .mockResolvedValueOnce(secondBatch)
         .mockResolvedValueOnce([]);
@@ -158,8 +158,8 @@ describe('AvatarCleanupService', () => {
         { deletedLength: 3 },
       );
 
-      expect(userService.findAllPathsDeletedAvatar).toHaveBeenCalledTimes(3);
-      expect(userService.findAllPathsDeletedAvatar).toHaveBeenCalledWith(2);
+      expect(avatarService.findAllPathsDeletedAvatar).toHaveBeenCalledTimes(3);
+      expect(avatarService.findAllPathsDeletedAvatar).toHaveBeenCalledWith(2);
 
       expect(imagesService.removeManyImage).toHaveBeenNthCalledWith(1, {
         paths: [
@@ -171,12 +171,12 @@ describe('AvatarCleanupService', () => {
         paths: [{ Key: 'avatars/avatar-3.png' }],
       });
 
-      expect(userService.clearAllDeletedAvatar).toHaveBeenNthCalledWith(
+      expect(avatarService.clearAllDeletedAvatar).toHaveBeenNthCalledWith(
         1,
         ['avatar-1', 'avatar-2'],
         firstCleanupStartedAt,
       );
-      expect(userService.clearAllDeletedAvatar).toHaveBeenNthCalledWith(
+      expect(avatarService.clearAllDeletedAvatar).toHaveBeenNthCalledWith(
         2,
         ['avatar-3'],
         secondCleanupStartedAt,
@@ -184,7 +184,7 @@ describe('AvatarCleanupService', () => {
     });
 
     it('clears only confirmed avatars and fails the job on partial S3 failure', async () => {
-      vi.mocked(userService.findAllPathsDeletedAvatar).mockResolvedValueOnce(
+      vi.mocked(avatarService.findAllPathsDeletedAvatar).mockResolvedValueOnce(
         firstBatch,
       );
       vi.mocked(imagesService.removeManyImage).mockResolvedValueOnce({
@@ -196,15 +196,15 @@ describe('AvatarCleanupService', () => {
         'Failed remove avatars',
       );
 
-      expect(userService.clearAllDeletedAvatar).toHaveBeenCalledTimes(1);
-      expect(userService.clearAllDeletedAvatar).toHaveBeenCalledWith(
+      expect(avatarService.clearAllDeletedAvatar).toHaveBeenCalledTimes(1);
+      expect(avatarService.clearAllDeletedAvatar).toHaveBeenCalledWith(
         ['avatar-1'],
         firstCleanupStartedAt,
       );
     });
 
     it('throw when no files in batch were removed from s3', async () => {
-      vi.mocked(userService.findAllPathsDeletedAvatar).mockResolvedValue(
+      vi.mocked(avatarService.findAllPathsDeletedAvatar).mockResolvedValue(
         firstBatch,
       );
       vi.mocked(imagesService.removeManyImage).mockResolvedValue({
@@ -217,11 +217,11 @@ describe('AvatarCleanupService', () => {
       ).rejects.toThrow();
 
       expect(imagesService.removeManyImage).toHaveBeenCalledTimes(1);
-      expect(userService.clearAllDeletedAvatar).not.toHaveBeenCalled();
+      expect(avatarService.clearAllDeletedAvatar).not.toHaveBeenCalled();
     });
 
     it('not clear avatars in db when files removal failed', async () => {
-      vi.mocked(userService.findAllPathsDeletedAvatar).mockResolvedValue(
+      vi.mocked(avatarService.findAllPathsDeletedAvatar).mockResolvedValue(
         firstBatch,
       );
       vi.mocked(imagesService.removeManyImage).mockRejectedValue(
@@ -232,7 +232,7 @@ describe('AvatarCleanupService', () => {
         'S3 error',
       );
 
-      expect(userService.clearAllDeletedAvatar).not.toHaveBeenCalled();
+      expect(avatarService.clearAllDeletedAvatar).not.toHaveBeenCalled();
     });
   });
 });

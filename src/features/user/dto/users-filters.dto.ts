@@ -1,8 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
-import { SORT_ORDER } from '../enums/sort-order.enum.js';
-import { SORT_BY_USERS } from '../enums/sort-by.enum.js';
+import { SORT_ORDER } from '@common/enums/sort-order.enum.js';
+import { SORT_BY_USERS } from '@common/enums/sort-by.enum.js';
 
 export class UsersFiltersDto {
   @ApiPropertyOptional({
