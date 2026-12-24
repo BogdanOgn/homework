@@ -5,7 +5,7 @@ import { ConfigModule, ConfigType } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { BullModule } from '@nestjs/bullmq';
 import { LoggerModule } from 'nestjs-pino';
-import { ClsModule, ClsService } from 'nestjs-cls';
+import { CLS_REQ, ClsModule, ClsService } from 'nestjs-cls';
 import { PrismaModule } from './features/prisma/prisma.module.js';
 import { UserModule } from './features/user/user.module.js';
 import { TokenModule } from './features/token/token.module.js';
@@ -16,8 +16,7 @@ import { CacheModule } from '@nestjs/cache-manager';
 import KeyvRedis from '@keyv/redis';
 import { Keyv } from 'keyv';
 import { AvatarCleanupModule } from './features/avatar-cleanup/avatar-cleanup.module.js';
-import { randomUUID } from 'crypto';
-import { urlencoded, type Request, type Response } from 'express';
+import { urlencoded } from 'express';
 import { jsonBodyParser } from '@common/middleware/json-body-parser.middleware.js';
 import { SerializedRequest, SerializedResponse } from 'pino-std-serializers';
 import { envConfig } from './config/env.schema.js';
@@ -78,21 +77,16 @@ import { AvatarModule } from '@features/avatar/avatar.module.js';
     }),
     ClsModule.forRoot({
       global: true,
-      middleware: {
-        mount: true,
-        generateId: true,
-        idGenerator: (req: Request): string =>
-          (req.headers['x-request-id'] ?? randomUUID()) as string,
-        setup: (cls, req: Request, res: Response): void => {
-          res.set('x-request-id', cls.getId());
-        },
-      },
     }),
     LoggerModule.forRootAsync({
       inject: [ClsService],
       useFactory: (clsService: ClsService) => ({
         pinoHttp: {
           genReqId: () => clsService.getId(),
+          mixin: () => {
+            const reqId = clsService.getId();
+            return reqId && !clsService.has(CLS_REQ) ? { reqId } : {};
+          },
           quietReqLogger: true,
           transport: {
             target: 'pino-pretty',

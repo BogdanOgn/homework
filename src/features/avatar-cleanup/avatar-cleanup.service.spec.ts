@@ -10,6 +10,7 @@ import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import type { CleanupQueue } from './types/avatar.types.js';
 import { avatarCleanupConfig } from '@config/avatar-cleanup.config.js';
+import { ClsModule } from 'nestjs-cls';
 
 const config: ConfigType<typeof avatarCleanupConfig> = {
   avatarsDeleteSize: 2,
@@ -54,6 +55,7 @@ describe('AvatarCleanupService', () => {
     vi.clearAllMocks();
 
     const moduleRef = await Test.createTestingModule({
+      imports: [ClsModule.forRoot()],
       providers: [
         AvatarCleanupService,
         {
@@ -99,7 +101,7 @@ describe('AvatarCleanupService', () => {
 
       expect(avatarsQueue.add).toHaveBeenCalledWith(
         'cleanup',
-        {},
+        { requestId: expect.any(String) as string },
         {
           deduplication: { id: 'cleanup' },
           attempts: 5,

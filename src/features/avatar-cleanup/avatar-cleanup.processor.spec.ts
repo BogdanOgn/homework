@@ -3,9 +3,10 @@ import { Test } from '@nestjs/testing';
 import { AvatarsCleanupProcessor } from './avatar-cleanup.processor.js';
 import { AvatarCleanupService } from './avatar-cleanup.service.js';
 import type { CleanupJob } from './types/avatar.types.js';
+import { ClsModule } from 'nestjs-cls';
 
 const createJob = (name: string): CleanupJob =>
-  ({ id: '1', name }) as CleanupJob;
+  ({ id: '1', name, data: { requestId: 'test-id' } }) as CleanupJob;
 
 describe('AvatarsCleanupProcessor', () => {
   let processor: AvatarsCleanupProcessor;
@@ -15,6 +16,7 @@ describe('AvatarsCleanupProcessor', () => {
     vi.clearAllMocks();
 
     const moduleRef = await Test.createTestingModule({
+      imports: [ClsModule.forRoot()],
       providers: [
         AvatarsCleanupProcessor,
         {

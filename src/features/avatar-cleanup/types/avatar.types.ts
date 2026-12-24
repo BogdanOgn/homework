@@ -4,5 +4,9 @@ export type RemovedAvatarsResponse = {
   deletedLength: number;
 };
 
-export type CleanupJob = Job<Record<string, never>, void, 'cleanup'>;
+export type CleanupJobData = {
+  requestId: string;
+};
+
+export type CleanupJob = Job<CleanupJobData, void, 'cleanup'>;
 export type CleanupQueue = Queue<CleanupJob>;

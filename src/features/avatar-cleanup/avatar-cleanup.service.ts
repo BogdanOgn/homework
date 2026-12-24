@@ -1,3 +1,5 @@
+import { ClsService } from 'nestjs-cls';
+import { randomUUID } from 'node:crypto';
 import { ImagesService } from '@features/images/images.service.js';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable } from '@nestjs/common';
@@ -16,6 +18,7 @@ export class AvatarCleanupService {
   private readonly AVATARS_DELETE_SIZE: number;
   private readonly AVATARS_CRON_EXPRESSION: string;
   private readonly AVATAR_CLEANUP_MS: number;
+
   constructor(
     @InjectQueue('avatars') private avatarsQueue: CleanupQueue,
     @Inject(avatarCleanupConfig.KEY)
@@ -23,6 +26,7 @@ export class AvatarCleanupService {
     private schedulerRegistry: SchedulerRegistry,
     private readonly avatarService: AvatarService,
     private readonly imagesService: ImagesService,
+    private readonly cls: ClsService,
   ) {
     this.AVATARS_DELETE_SIZE = avatarCleanupEnv.avatarsDeleteSize;
     this.AVATARS_CRON_EXPRESSION = avatarCleanupEnv.avatarsCronExpression;
@@ -41,7 +45,9 @@ export class AvatarCleanupService {
   async addCleanupQueue(): Promise<void> {
     await this.avatarsQueue.add(
       'cleanup',
-      {},
+      {
+        requestId: this.cls.getId() ?? randomUUID(),
+      },
       {
         deduplication: { id: 'cleanup' },
         attempts: 5,
