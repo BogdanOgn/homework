@@ -3,8 +3,10 @@ import { UserService } from '@features/user/user.service.js';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
-import { Queue } from 'bullmq';
-import { RemovedAvatarsResponse } from './types/avatar.types.js';
+import type {
+  CleanupQueue,
+  RemovedAvatarsResponse,
+} from './types/avatar.types.js';
 import { type ConfigType } from '@nestjs/config';
 import { CronJob } from 'cron';
 import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
@@ -15,7 +17,7 @@ export class AvatarCleanupService {
   private readonly AVATARS_CRON_EXPRESSION: string;
   private readonly AVATAR_CLEANUP_MS: number;
   constructor(
-    @InjectQueue('avatars') private avatarsQueue: Queue,
+    @InjectQueue('avatars') private avatarsQueue: CleanupQueue,
     @Inject(avatarCleanupConfig.KEY)
     avatarCleanupEnv: ConfigType<typeof avatarCleanupConfig>,
     private schedulerRegistry: SchedulerRegistry,

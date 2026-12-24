@@ -1,7 +1,7 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
 import { AvatarCleanupService } from './avatar-cleanup.service.js';
 import { Logger } from '@nestjs/common';
+import { type CleanupJob } from './types/avatar.types.js';
 
 @Processor('avatars')
 export class AvatarsCleanupProcessor extends WorkerHost {
@@ -11,24 +11,28 @@ export class AvatarsCleanupProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job): Promise<void> {
+  async process(job: CleanupJob): Promise<void> {
     if (job.name === 'cleanup') {
       await this.avatarCleanupService.clearDeletedAvatars();
     }
   }
 
   @OnWorkerEvent('active')
-  onActive(job: Job): void {
+  onActive(job: CleanupJob): void {
     this.logger.log(`Started ${job.name} #${job.id}`);
   }
 
   @OnWorkerEvent('completed')
-  onCompleted(job: Job): void {
+  onCompleted(job: CleanupJob): void {
     this.logger.log(`Completed ${job.name} #${job.id}`);
   }
 
   @OnWorkerEvent('failed')
-  onFailed(job: Job, err: Error): void {
+  onFailed(job: CleanupJob | undefined, err: Error): void {
+    if (!job) {
+      this.logger.error('Cleanup job is unavailable');
+      return;
+    }
     this.logger.error(
       `Failed ${job.name} #${job.id} (attempt ${job.attemptsMade}): ${err.message}`,
     );

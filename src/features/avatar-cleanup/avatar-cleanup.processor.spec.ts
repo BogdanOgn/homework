@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
-import type { Job } from 'bullmq';
 import { AvatarsCleanupProcessor } from './avatar-cleanup.processor.js';
 import { AvatarCleanupService } from './avatar-cleanup.service.js';
+import type { CleanupJob } from './types/avatar.types.js';
 
-const createJob = (name: string): Job => ({ id: '1', name }) as Job;
+const createJob = (name: string): CleanupJob =>
+  ({ id: '1', name }) as CleanupJob;
 
 describe('AvatarsCleanupProcessor', () => {
   let processor: AvatarsCleanupProcessor;

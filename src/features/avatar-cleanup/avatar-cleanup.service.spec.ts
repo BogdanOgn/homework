@@ -3,13 +3,13 @@ import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { ConfigType } from '@nestjs/config';
 import { avatarCleanupConfig } from '@configs/avatar-cleanup.config.js';
-import type { Queue } from 'bullmq';
 import { UserService } from '@features/user/user.service.js';
 import { ImagesService } from '@features/images/images.service.js';
 import type { DeletedAvatarPaths } from '@features/user/types/user.types.js';
 import { AvatarCleanupService } from './avatar-cleanup.service.js';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
+import type { CleanupQueue } from './types/avatar.types.js';
 
 const config: ConfigType<typeof avatarCleanupConfig> = {
   avatarsDeleteSize: 2,
@@ -45,7 +45,7 @@ const secondBatch: DeletedAvatarPaths[] = [
 
 describe('AvatarCleanupService', () => {
   let avatarCleanupService: AvatarCleanupService;
-  let avatarsQueue: Queue;
+  let avatarsQueue: CleanupQueue;
   let userService: UserService;
   let imagesService: ImagesService;
   let schedulerRegistry: SchedulerRegistry;
