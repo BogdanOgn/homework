@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, Matches } from 'class-validator';
+import { IsNotEmpty, IsString, IsUUID, Matches } from 'class-validator';
 import { BALANCE_PATTERN } from '../constants/balance.constant.js';
 
 export class BalanceTransferDto {
@@ -19,7 +19,7 @@ export class BalanceTransferDto {
     description: 'Recipient user id',
     example: '5f684331-94be-4f0c-b439-aa7eea539f64',
   })
-  @IsString()
+  @IsUUID()
   @IsNotEmpty()
   recipientId!: string;
 }
