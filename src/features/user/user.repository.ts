@@ -161,7 +161,7 @@ export class UserRepository {
     });
   }
 
-  async softDeletewithToken(id: string): Promise<void> {
+  async softDeleteWithTokens(id: string): Promise<void> {
     await this.prismaService.$transaction(async (tx) => {
       await tx.user.update({
         where: { id },

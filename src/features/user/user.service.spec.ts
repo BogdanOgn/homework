@@ -56,7 +56,7 @@ describe('UserService', () => {
             update: vi.fn(),
             findByIdWithPassword: vi.fn(),
             updatePassword: vi.fn(),
-            softDeletewithToken: vi.fn(),
+            softDeleteWithTokens: vi.fn(),
           },
         },
         UserCacheService,
@@ -180,7 +180,7 @@ describe('UserService', () => {
     it('soft delete user and delete all tokens', async () => {
       await expect(userService.softDelete(userId)).resolves.toBe('OK');
 
-      expect(userRepository.softDeletewithToken).toHaveBeenCalledWith(userId);
+      expect(userRepository.softDeleteWithTokens).toHaveBeenCalledWith(userId);
       expect(await cache.get(versionKey)).toBeTypeOf('string');
     });
   });

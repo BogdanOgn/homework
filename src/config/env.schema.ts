@@ -18,7 +18,7 @@ export const redisEnvSchema = z.object({
   REDIS_PASSWORD: z.string().min(1),
 });
 
-export const JWTEnvShecma = z.object({
+export const JWTEnvSchema = z.object({
   JWT_ACCESS_SECRET: z.string().trim().min(1),
   JWT_REFRESH_SECRET: z.string().trim().min(1),
   JWT_ACCESS_TOKEN_TTL: z.custom<StringValue>(
@@ -52,7 +52,7 @@ export const envConfig = z.object({
   ...appEnvSchema.shape,
   ...databaseEnvSchema.shape,
   ...redisEnvSchema.shape,
-  ...JWTEnvShecma.shape,
+  ...JWTEnvSchema.shape,
   ...s3EnvSchema.shape,
   ...avatarCleanupEnvSchema.shape,
 });

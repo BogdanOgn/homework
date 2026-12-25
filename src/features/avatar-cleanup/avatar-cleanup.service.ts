@@ -51,7 +51,7 @@ export class AvatarCleanupService {
       {
         deduplication: { id: 'cleanup' },
         attempts: 5,
-        backoff: { type: 'exponential', delay: +this.AVATAR_CLEANUP_MS },
+        backoff: { type: 'exponential', delay: this.AVATAR_CLEANUP_MS },
         removeOnComplete: true,
       },
     );

@@ -41,7 +41,10 @@ export class TokenService {
     this.NODE = appEnv.nodeEnv;
   }
 
-  async rotateTokens(user: ITokenPayload, oldToken: string) {
+  async rotateTokens(
+    user: ITokenPayload,
+    oldToken: string,
+  ): Promise<ITokensResponse> {
     const pair = await this.signPair(user);
     const expiresAt = new Date(Date.now() + ms(this.JWT_REFRESH_TOKEN_TTL));
     const rotated = await this.tokenRepository.rotate(hashToken(oldToken), {

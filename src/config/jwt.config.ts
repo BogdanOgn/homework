@@ -1,8 +1,8 @@
 import { registerAs } from '@nestjs/config';
-import { JWTEnvShecma } from './env.schema.js';
+import { JWTEnvSchema } from './env.schema.js';
 
 export const JWTConfig = registerAs('jwt', () => {
-  const env = JWTEnvShecma.parse(process.env);
+  const env = JWTEnvSchema.parse(process.env);
   return {
     accessSecret: env.JWT_ACCESS_SECRET,
     refreshSecret: env.JWT_REFRESH_SECRET,

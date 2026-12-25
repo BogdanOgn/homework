@@ -32,7 +32,7 @@ export class UserService {
   async create(dto: ICreateUserData): Promise<UserResponse> {
     const user = await this.userRepository.create(dto);
     if ('userConflict' in user) {
-      throw new ConflictException('Login or email alredy exist');
+      throw new ConflictException('Login or email already exists');
     }
     await this.userCache.invalidate();
 
@@ -82,7 +82,7 @@ export class UserService {
   }
 
   async softDelete(id: string): Promise<string> {
-    await this.userRepository.softDeletewithToken(id);
+    await this.userRepository.softDeleteWithTokens(id);
     await this.userCache.invalidate(id);
 
     return 'OK';
@@ -91,7 +91,7 @@ export class UserService {
   async update(id: string, dto: UserUpdateDto): Promise<UserResponse> {
     const user = await this.userRepository.update(id, dto);
     if ('userConflict' in user) {
-      throw new ConflictException('Login or email alredy exist');
+      throw new ConflictException('Login or email already exists');
     }
     await this.userCache.invalidate(id);
 

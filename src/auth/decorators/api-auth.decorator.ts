@@ -12,7 +12,7 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { AuthResponseDto } from '../dto/auth.dto.js';
 import { RefreshTokenAuthorization } from './authorization.decorator.js';
 
-export const ApiRegister = () => {
+export const ApiRegister = (): MethodDecorator => {
   return applyDecorators(
     ApiOperation({ summary: 'Register new user' }),
     ApiCreatedResponse({ type: AuthResponseDto }),
@@ -31,7 +31,7 @@ export const ApiRegister = () => {
               },
             },
             usernameAlredyExist: {
-              summary: 'Passed username alredy exist',
+              summary: 'Passed username already exists',
               value: {
                 statusCode: 409,
                 message: 'User with this username already existing',
@@ -48,7 +48,7 @@ export const ApiRegister = () => {
   );
 };
 
-export const ApiLogin = () => {
+export const ApiLogin = (): MethodDecorator => {
   return applyDecorators(
     ApiOperation({
       summary: 'Login user',
@@ -61,7 +61,7 @@ export const ApiLogin = () => {
     HttpCode(HttpStatus.OK),
   );
 };
-export const ApiLogout = () => {
+export const ApiLogout = (): MethodDecorator => {
   return applyDecorators(
     RefreshTokenAuthorization(),
     ApiOperation({
@@ -73,7 +73,7 @@ export const ApiLogout = () => {
     HttpCode(HttpStatus.OK),
   );
 };
-export const ApiLogoutAll = () => {
+export const ApiLogoutAll = (): MethodDecorator => {
   return applyDecorators(
     RefreshTokenAuthorization(),
     ApiOperation({
@@ -85,7 +85,7 @@ export const ApiLogoutAll = () => {
     HttpCode(HttpStatus.OK),
   );
 };
-export const ApiRefresh = () => {
+export const ApiRefresh = (): MethodDecorator => {
   return applyDecorators(
     RefreshTokenAuthorization(),
     ApiOperation({
