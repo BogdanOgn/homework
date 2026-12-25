@@ -198,7 +198,9 @@ export class UserRepository {
           age: dto.age,
         },
         include: {
-          avatars: true,
+          avatars: {
+            where: { deletedAt: null },
+          },
         },
       })
       .catch((error: unknown) => this.throwUserWriteError(error));
