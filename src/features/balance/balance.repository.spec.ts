@@ -113,8 +113,8 @@ describe('BalanceRepository', () => {
         recipientLogin: 'recipient',
       };
 
-      expect(first).toEqual(expected);
-      expect(second).toEqual(expected);
+      expect(first).toEqual({ isReplay: false, response: expected });
+      expect(second).toEqual({ isReplay: true, response: expected });
       expect(tx.user.updateManyAndReturn).toHaveBeenCalledTimes(2);
       expect(tx.balanceTransaction.create).toHaveBeenCalledTimes(1);
     });

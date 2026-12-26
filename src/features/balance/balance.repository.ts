@@ -104,7 +104,10 @@ export class BalanceRepository {
               },
             });
 
-            return this.transferResponse(balanceHistory);
+            return {
+              isReplay: false,
+              response: this.transferResponse(balanceHistory),
+            };
           },
           {
             maxWait: 5000,
@@ -254,6 +257,9 @@ export class BalanceRepository {
       return { idempotencyKeyException: true };
     }
 
-    return this.transferResponse(existingTransaction);
+    return {
+      isReplay: true,
+      response: this.transferResponse(existingTransaction),
+    };
   }
 }

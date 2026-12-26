@@ -7,6 +7,11 @@ export interface IBalanceTransferResponse {
   recipientLogin: string;
 }
 
+export type SuccessfulTransfer = {
+  isReplay: boolean;
+  response: IBalanceTransferResponse;
+};
+
 type HistoryMoneyField =
   'senderOldBalance' | 'senderNewBalance' | 'sendedBalance';
 
@@ -18,7 +23,7 @@ export type BalanceTransferHistoryResponse = Omit<
   >;
 
 export type BalanceTransferResult =
-  | IBalanceTransferResponse
+  | SuccessfulTransfer
   | { balanceException: true }
   | { idempotencyKeyException: true }
   | { senderNotFound: true }
@@ -27,4 +32,4 @@ export type BalanceTransferResult =
   | { recipientBalanceExceeded: true };
 
 export type ExistingTransferResult =
-  IBalanceTransferResponse | { idempotencyKeyException: true } | null;
+  SuccessfulTransfer | { idempotencyKeyException: true } | null;

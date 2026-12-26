@@ -50,7 +50,10 @@ describe('BalanceService', () => {
       senderLogin: 'Alice',
       recipientLogin: 'Bob',
     };
-    repository.balanceTransfer.mockResolvedValue(transfer);
+    repository.balanceTransfer.mockResolvedValue({
+      isReplay: false,
+      response: transfer,
+    });
     await expect(
       service.balanceTransfer(dto, senderId, idempotencyKey),
     ).resolves.toEqual(transfer);

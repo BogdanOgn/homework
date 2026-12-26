@@ -85,6 +85,10 @@ export class BalanceService {
       );
     }
 
+    if (transfer.isReplay) {
+      return transfer.response;
+    }
+
     await this.userCache.invalidate(userId, recipientId);
 
     this.logger.log(
@@ -92,7 +96,7 @@ export class BalanceService {
       '[Balance Transfer]: Transfer balance',
     );
 
-    return transfer;
+    return transfer.response;
   }
 
   async balanceTransferHistory(
