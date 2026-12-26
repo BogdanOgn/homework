@@ -7,8 +7,8 @@ import type { UserActiveFiltersDto } from './dto/user-active-filters.dto.js';
 import type { UsersListResponseDto } from './dto/users-list-response.dto.js';
 
 const LIST_VERSION_KEY = 'user:list';
-const LIST_VERSION_TTL_MS = 60_000;
 const CACHE_TTL_MS = 30_000;
+const CACHE_VERSION_TTL_MS = 60_000;
 
 @Injectable()
 export class UserCacheService {
@@ -50,9 +50,13 @@ export class UserCacheService {
   async invalidate(...userIds: string[]): Promise<void> {
     try {
       await Promise.all([
-        this.cache.set(LIST_VERSION_KEY, randomUUID(), LIST_VERSION_TTL_MS),
+        this.cache.set(LIST_VERSION_KEY, randomUUID(), CACHE_VERSION_TTL_MS),
         ...userIds.map((id) =>
-          this.cache.set(this.profileVersionKey(id), randomUUID(), 0),
+          this.cache.set(
+            this.profileVersionKey(id),
+            randomUUID(),
+            CACHE_VERSION_TTL_MS,
+          ),
         ),
       ]);
     } catch (error: unknown) {
