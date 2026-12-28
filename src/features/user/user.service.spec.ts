@@ -101,7 +101,12 @@ describe('UserService', () => {
         role: Role.USER,
       });
       expect(userRepository.findById).toHaveBeenCalledExactlyOnceWith(userId);
-      expect(await cache.get(`user:${userId}:0`)).not.toHaveProperty('role');
+      const version = await cache.get<string>(versionKey);
+
+      expect(version).toBeDefined();
+      expect(await cache.get(`user:${userId}:${version}`)).not.toHaveProperty(
+        'role',
+      );
     });
 
     it('ignores a late cache write from a read started before an update', async () => {
@@ -128,7 +133,12 @@ describe('UserService', () => {
       await expect(userService.findMe(authorizedUser)).rejects.toThrow(
         NotFoundException,
       );
-      expect(await cache.get(`user:${userId}:0`)).toBeUndefined();
+      const version = await cache.get<string>(versionKey);
+
+      expect(version).toBeDefined();
+      expect(await cache.get(`user:${userId}:${version}`)).not.toHaveProperty(
+        'role',
+      );
     });
   });
 

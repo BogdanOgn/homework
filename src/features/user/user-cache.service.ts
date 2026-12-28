@@ -69,6 +69,14 @@ export class UserCacheService {
   }
 
   private async getVersion(key: string): Promise<string> {
-    return (await this.cache.get<string>(key)) ?? '0';
+    const version = await this.cache.get<string>(key);
+
+    if (version) return version;
+
+    const newVersion = randomUUID();
+
+    await this.cache.set(key, newVersion, CACHE_VERSION_TTL_MS);
+
+    return newVersion;
   }
 }
