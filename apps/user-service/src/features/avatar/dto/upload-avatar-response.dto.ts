@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsDate, IsString } from 'class-validator';
 
-export class UserUploadAvatarResponseDto {
+export class UploadAvatarResponseDto {
   @ApiProperty({
     description: 'Image ID',
     example: 'f56790a6-f0ed-46bf-b638-045d09375152',

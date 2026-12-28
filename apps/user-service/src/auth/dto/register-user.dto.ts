@@ -10,12 +10,15 @@ import {
   MaxLength,
   Min,
   MinLength,
+  NotContains,
 } from 'class-validator';
 
 export class RegisterUserDto {
   @ApiProperty({
-    default: 'user',
+    example: 'user',
     description: 'user login for register account',
+    minLength: 2,
+    maxLength: 30,
   })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
@@ -24,11 +27,13 @@ export class RegisterUserDto {
   @IsString()
   @MaxLength(30)
   @MinLength(2)
+  @NotContains('\u0000')
   login!: string;
 
   @ApiProperty({
-    default: 'user@gmail.com',
+    example: 'user@gmail.com',
     description: 'user email for register account',
+    format: 'email',
   })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
@@ -47,8 +52,9 @@ export class RegisterUserDto {
   password!: string;
 
   @ApiProperty({
-    default: 18,
+    example: 18,
     description: 'user age for register account',
+    type: 'integer',
     minimum: 18,
     maximum: 100,
   })
@@ -58,7 +64,10 @@ export class RegisterUserDto {
   age!: number;
 
   @ApiPropertyOptional({
-    default:
+    type: String,
+    nullable: true,
+    maxLength: 1000,
+    example:
       'Lorem ipsum dolor sit amet consectetur adipisicing elit. Illo, voluptas reprehenderit assumenda quidem labore deserunt!',
     description: 'user optional description for register account',
   })
@@ -68,5 +77,6 @@ export class RegisterUserDto {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
+  @NotContains('\u0000')
   aboutDescription?: string | null;
 }

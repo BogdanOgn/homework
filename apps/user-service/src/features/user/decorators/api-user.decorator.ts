@@ -5,36 +5,26 @@ import {
   HttpCode,
   HttpStatus,
   Patch,
-  Post,
-  UseInterceptors,
 } from '@nestjs/common';
 import {
-  ApiBadGatewayResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
-  ApiConflictResponse,
-  ApiConsumes,
-  ApiCreatedResponse,
+  ApiExtraModels,
   ApiForbiddenResponse,
-  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiUnauthorizedResponse,
-  ApiUnprocessableEntityResponse,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
+import { AccessTokenAuthorization } from '@app/common';
 import { UserResponseDto } from '@features/user/dto/user-response.dto.js';
 import { UsersListResponseDto } from '../dto/users-list-response.dto.js';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { UserUploadAvatarResponseDto } from '../dto/user-upload-avatar-response.dto.js';
-import { UserUploadAvatarDto } from '../dto/user-upload-avatar.dto.js';
-import { UserBalanceTransferResponseDto } from '../dto/user-balance-transfer-response.dto.js';
-import { UserBalanceTransferHistoryListResponseDto } from '../dto/user-balance-transfer-history-list-response.dto.js';
-import { AccessTokenAuthorization } from '@app/common';
+import { UserUpdateDto } from '../dto/user-update.dto.js';
 
-export const ApiMe = () => {
+export const ApiMe = (): MethodDecorator => {
   return applyDecorators(
     AccessTokenAuthorization(),
     ApiOperation({
@@ -49,7 +39,7 @@ export const ApiMe = () => {
   );
 };
 
-export const ApiFindAll = () => {
+export const ApiFindAll = (): MethodDecorator => {
   return applyDecorators(
     AccessTokenAuthorization(),
     ApiOperation({
@@ -64,7 +54,7 @@ export const ApiFindAll = () => {
   );
 };
 
-export const ApiDelete = () => {
+export const ApiDelete = (): MethodDecorator => {
   return applyDecorators(
     AccessTokenAuthorization(),
     ApiOperation({
@@ -83,12 +73,21 @@ export const ApiDelete = () => {
   );
 };
 
-export const ApiUpdate = () => {
+export const ApiUpdate = (): MethodDecorator => {
   return applyDecorators(
     AccessTokenAuthorization(),
     ApiOperation({
       summary: 'Update user',
     }),
+    ApiExtraModels(UserUpdateDto),
+    ApiBody({
+      schema: {
+        type: 'object',
+        minProperties: 1,
+        allOf: [{ $ref: getSchemaPath(UserUpdateDto) }],
+      },
+    }),
+    ApiBadRequestResponse({ description: 'Empty or invalid profile update' }),
     ApiUnauthorizedResponse({ description: 'Unauthorized' }),
     ApiForbiddenResponse({ description: 'Forbidden access' }),
     ApiOkResponse({ type: UserResponseDto }),
@@ -98,7 +97,8 @@ export const ApiUpdate = () => {
     HttpCode(HttpStatus.OK),
   );
 };
-export const ApiUpdatePassword = () => {
+
+export const ApiUpdatePassword = (): MethodDecorator => {
   return applyDecorators(
     AccessTokenAuthorization(),
     ApiOperation({
@@ -140,89 +140,7 @@ export const ApiUpdatePassword = () => {
   );
 };
 
-export const ApiAvatarUpload = () => {
-  return applyDecorators(
-    AccessTokenAuthorization(),
-    ApiOperation({
-      summary: 'Upload user avatar',
-    }),
-    ApiUnauthorizedResponse({ description: 'Unauthorized' }),
-    ApiUnprocessableEntityResponse({
-      description: 'Image upload limit exceeded',
-    }),
-    ApiBadGatewayResponse({ description: 'The file could not be uploaded' }),
-    ApiCreatedResponse({ type: UserUploadAvatarResponseDto }),
-    UseInterceptors(
-      FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
-    ),
-    ApiConsumes('multipart/form-data'),
-    ApiBody({
-      type: UserUploadAvatarDto,
-    }),
-    ApiBearerAuth(),
-    Throttle({ default: { limit: 3, ttl: 60000 } }),
-    Post('/avatar'),
-    HttpCode(HttpStatus.CREATED),
-  );
-};
-
-export const ApiAvatarDelete = () => {
-  return applyDecorators(
-    AccessTokenAuthorization(),
-    ApiOperation({
-      summary: 'Soft delete user avatar',
-    }),
-    ApiUnauthorizedResponse({ description: 'Unauthorized' }),
-    ApiOkResponse({
-      description: 'Avatar soft deleted',
-      schema: { type: 'string', example: 'OK' },
-    }),
-    ApiBearerAuth(),
-    Delete('/avatar/:avatarId'),
-    HttpCode(HttpStatus.OK),
-  );
-};
-
-export const ApiAvatarRestore = () => {
-  return applyDecorators(
-    AccessTokenAuthorization(),
-    ApiOperation({
-      summary: 'Restore user avatar',
-    }),
-    ApiUnauthorizedResponse({ description: 'Unauthorized' }),
-    ApiUnprocessableEntityResponse({
-      description: 'Image upload limit exceeded',
-    }),
-    ApiNotFoundResponse({
-      description: 'Deleted image not found',
-    }),
-    ApiOkResponse({
-      description: 'Avatar resotre',
-      type: UserUploadAvatarResponseDto,
-    }),
-    ApiBearerAuth(),
-    Patch('/avatar/:avatarId'),
-    HttpCode(HttpStatus.OK),
-  );
-};
-
-export const ApiAvatarFindAll = () => {
-  return applyDecorators(
-    AccessTokenAuthorization(),
-    ApiOperation({
-      summary: 'Get all user avatars',
-    }),
-    ApiOkResponse({
-      type: UserUploadAvatarResponseDto,
-      isArray: true,
-    }),
-    ApiBearerAuth(),
-    Get(':userId/avatars'),
-    HttpCode(HttpStatus.OK),
-  );
-};
-
-export const ApiFindActiveUsers = () => {
+export const ApiFindActiveUsers = (): MethodDecorator => {
   return applyDecorators(
     AccessTokenAuthorization(),
     ApiOperation({
@@ -234,105 +152,6 @@ export const ApiFindActiveUsers = () => {
       type: UsersListResponseDto,
     }),
     Get('/active'),
-    HttpCode(HttpStatus.OK),
-  );
-};
-
-export const ApiBalanceTransfer = () => {
-  return applyDecorators(
-    AccessTokenAuthorization(),
-    ApiOperation({
-      summary: 'Transfer user balance',
-    }),
-    ApiHeader({
-      name: 'idempotency-key',
-      description: 'Unique idempotency key for balance transfers',
-      required: true,
-      example: '4f154fc0-3194-4793-a411-1fa3111b8e81',
-    }),
-    ApiUnauthorizedResponse({ description: 'Unauthorized' }),
-    ApiBadRequestResponse({
-      description: 'Invalid request',
-      content: {
-        'application/json': {
-          examples: {
-            idempotencyKeyMissing: {
-              summary: 'The Idempotency-Key was not passed',
-              value: {
-                statusCode: 400,
-                message: 'Idempotency key is required',
-                error: 'Bad Request',
-              },
-            },
-            selfTransfer: {
-              summary: 'Translation to yourself',
-              value: {
-                statusCode: 400,
-                message: 'Unable to transfer funds to yourself',
-                error: 'Bad Request',
-              },
-            },
-            notEnoughBalance: {
-              summary: 'Insufficient funds',
-              value: {
-                statusCode: 400,
-                message: 'Not enough balance',
-                error: 'Bad Request',
-              },
-            },
-          },
-        },
-      },
-    }),
-    ApiNotFoundResponse({
-      description: 'Not Found',
-      content: {
-        'application/json': {
-          examples: {
-            senderUserNotFound: {
-              summary: 'Sender User not found',
-              value: {
-                statusCode: 404,
-                message: 'Sender User not found',
-                error: 'Not Found',
-              },
-            },
-            recipientUserNotFound: {
-              summary: 'Recipient User not found',
-              value: {
-                statusCode: 404,
-                message: 'Recipient User not found',
-                error: 'Not Found',
-              },
-            },
-          },
-        },
-      },
-    }),
-    ApiConflictResponse({
-      description: 'The transaction is currently not possible',
-    }),
-    ApiBearerAuth(),
-    ApiOkResponse({
-      type: UserBalanceTransferResponseDto,
-    }),
-    Post('balance/transfer'),
-    HttpCode(HttpStatus.OK),
-  );
-};
-
-export const ApiBalanceTransferHistory = () => {
-  return applyDecorators(
-    AccessTokenAuthorization(),
-    ApiOperation({
-      summary: 'User Transfer balance history',
-    }),
-    ApiUnauthorizedResponse({ description: 'Unauthorized' }),
-    ApiBearerAuth(),
-    ApiOkResponse({
-      type: UserBalanceTransferHistoryListResponseDto,
-    }),
-    Get('balance/history'),
     HttpCode(HttpStatus.OK),
   );
 };

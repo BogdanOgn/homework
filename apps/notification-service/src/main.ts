@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { NotificationServiceModule } from './notification-service.module.js';
-import { kafkaConfig, setupSwagger } from '@app/common';
+import { kafkaConfig, requestContext, setupSwagger } from '@app/common';
 import { ValidationPipe } from '@nestjs/common';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import type { ConfigType } from '@nestjs/config';
@@ -16,6 +16,7 @@ async function bootstrap() {
   const { port } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
   app.useLogger(app.get(Logger));
+  app.use(requestContext);
 
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.KAFKA,

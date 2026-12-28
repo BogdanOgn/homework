@@ -1,5 +1,6 @@
-import { Avatar, BalanceTransaction, User } from '@generated/prisma/client.js';
-import { UserAvatarFilters } from '../dto/user-avatar-filters.dto.js';
+import type { User } from '@generated/prisma/client.js';
+import { Request } from 'express';
+import type { UploadAvatarResponse } from '@features/avatar/types/avatar.types.js';
 
 export interface ICreateUserData {
   login: string;
@@ -9,53 +10,27 @@ export interface ICreateUserData {
   aboutDescription?: string | null;
 }
 
-export type BalanceTransfer = BalanceTransaction;
-
-export interface IBalanceTransferClientResponse {
-  oldBalance: string;
-  newBalance: string;
-  senderLogin: string;
-  recipientLogin: string;
-}
-
-export type UpdateUserData = Partial<ICreateUserData>;
-
-export type UserUploadAvatarResponse = Avatar;
+export type UpdateUserData = Partial<Omit<ICreateUserData, 'password'>>;
 
 export type PublicUserResponseWithAvatars = PublicUserResponse & {
-  avatars: UserUploadAvatarResponse[];
+  avatars: UploadAvatarResponse[];
 };
 
 export type UserResponse = Omit<User, 'password'>;
 
-export type PublicUserResponse = Omit<UserResponse, 'role' | 'balance'>;
+export type PublicUserResponse = Omit<
+  UserResponse,
+  'role' | 'balance' | 'email'
+>;
 
 export type UserResponseWithPassword = User;
 
-export type AuthorizedUser = UserResponse;
+export type AuthorizedUser = Pick<User, 'id' | 'role'>;
 
 export type RefreshAuthorizedUser = UserResponse & { refreshToken: string };
 
-export type RequestUser = AuthorizedUser & { refreshToken?: string };
+export type RequestUser = AuthorizedUser | RefreshAuthorizedUser;
 
-export type deletedAvatarPaths = {
-  Key: string;
-  id: string;
-  cleanupStartedAt: Date;
-};
+export type RequestWithUser = Request & { user?: RequestUser };
 
-export type findAllAvatarsProps = {
-  userId: string;
-  currentUserId?: string;
-  filters?: UserAvatarFilters;
-};
-
-type HistoryMoneyField =
-  'senderOldBalance' | 'senderNewBalance' | 'sendedBalance';
-
-export type UserBalanceTransferHistoryResponse = Omit<
-  BalanceTransaction,
-  'idempotencyKey' | HistoryMoneyField
-> & { sendedBalance: string } & Partial<
-    Record<Exclude<HistoryMoneyField, 'sendedBalance'>, string>
-  >;
+export type UserWriteResult = UserResponse | { userConflict: true };

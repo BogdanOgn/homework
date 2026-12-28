@@ -1,6 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
-import { ClsService } from 'nestjs-cls';
+import { CLS_REQ, ClsService } from 'nestjs-cls';
 import { SerializedRequest, SerializedResponse } from 'pino-std-serializers';
 
 @Module({})
@@ -14,6 +14,10 @@ export class AppLoggerModule {
           useFactory: (clsService: ClsService) => ({
             pinoHttp: {
               genReqId: () => clsService.getId(),
+              mixin: () => {
+                const reqId = clsService.getId();
+                return reqId && !clsService.has(CLS_REQ) ? { reqId } : {};
+              },
               quietReqLogger: true,
               transport: {
                 targets: [

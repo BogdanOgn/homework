@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
-import { BALANCE_CREATED_TOPIC, NOTIFICATION_SERVICE } from '@app/common';
+import { NotFoundException } from '@nestjs/common';
+import { createCache } from 'cache-manager';
 import * as bcrypt from 'bcrypt';
 import { UserService } from './user.service.js';
 import { UserRepository } from './user.repository.js';
-import { ImagesService } from '@features/images/images.service.js';
+import { UserCacheService } from './user-cache.service.js';
 import { UserUpdateDto } from './dto/user-update.dto.js';
 import { UserUpdatePasswordDto } from './dto/user-update-password.dto.js';
 import type { UserResponse } from './types/user.types.js';
@@ -15,6 +16,8 @@ import { Role } from '@generated/prisma/enums.js';
 vi.mock('bcrypt');
 
 const userId = 'fe46a3d6-7f2a-41d4-b008-e7b8265c7de8';
+const authorizedUser = { id: userId, role: Role.USER };
+const versionKey = `user:${userId}:version`;
 
 const userResponse: UserResponse = {
   id: userId,
@@ -33,7 +36,6 @@ describe('UserService', () => {
   let userService: UserService;
   let userRepository: UserRepository;
   let cache: Cache;
-  const notificationClient = { emit: vi.fn() };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -41,36 +43,101 @@ describe('UserService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         UserService,
-        { provide: NOTIFICATION_SERVICE, useValue: notificationClient },
         {
           provide: CACHE_MANAGER,
-          useValue: {
-            get: vi.fn(),
-            set: vi.fn(),
-            del: vi.fn(),
-          },
+          useValue: createCache({ ttl: 30_000 }),
         },
         {
           provide: UserRepository,
           useValue: {
-            update: vi.fn(),
+            findMany: vi.fn(),
+            findActiveUsers: vi.fn(),
             findById: vi.fn(),
+            update: vi.fn(),
             findByIdWithPassword: vi.fn(),
             updatePassword: vi.fn(),
-            softDeletewithToken: vi.fn(),
-            balanceTransfer: vi.fn(),
+            softDeleteWithTokens: vi.fn(),
           },
         },
-        {
-          provide: ImagesService,
-          useValue: {},
-        },
+        UserCacheService,
       ],
     }).compile();
 
     userService = moduleRef.get(UserService);
     userRepository = moduleRef.get(UserRepository);
     cache = moduleRef.get(CACHE_MANAGER);
+  });
+
+  it('caches the two lists separately and invalidates both on update', async () => {
+    const list = { users: [], page: 1, pageSize: 10, pages: 0, total: 0 };
+    vi.mocked(userRepository.findMany).mockResolvedValue(list);
+    vi.mocked(userRepository.findActiveUsers).mockResolvedValue(list);
+    vi.mocked(userRepository.update).mockResolvedValue(userResponse);
+
+    const loadLists = () =>
+      Promise.all([userService.findMany({}), userService.findActiveUsers({})]);
+    await loadLists();
+    await loadLists();
+    expect(userRepository.findMany).toHaveBeenCalledTimes(1);
+    expect(userRepository.findActiveUsers).toHaveBeenCalledTimes(1);
+
+    await userService.update(userId, { login: 'new login' });
+    await loadLists();
+    expect(userRepository.findMany).toHaveBeenCalledTimes(2);
+    expect(userRepository.findActiveUsers).toHaveBeenCalledTimes(2);
+  });
+
+  describe('findMe', () => {
+    it('reuses the profile but always returns the current role', async () => {
+      const admin = { id: userId, role: Role.ADMIN };
+      vi.mocked(userRepository.findById).mockResolvedValue({
+        ...userResponse,
+        role: Role.ADMIN,
+      });
+
+      await expect(userService.findMe(admin)).resolves.toMatchObject(admin);
+      await expect(userService.findMe(authorizedUser)).resolves.toMatchObject({
+        login: userResponse.login,
+        role: Role.USER,
+      });
+      expect(userRepository.findById).toHaveBeenCalledExactlyOnceWith(userId);
+      const version = await cache.get<string>(versionKey);
+
+      expect(version).toBeDefined();
+      expect(await cache.get(`user:${userId}:${version}`)).not.toHaveProperty(
+        'role',
+      );
+    });
+
+    it('ignores a late cache write from a read started before an update', async () => {
+      const updated = { ...userResponse, login: 'new login' };
+      vi.mocked(userRepository.update).mockResolvedValue(updated);
+      vi.mocked(userRepository.findById)
+        .mockImplementationOnce(async () => {
+          await userService.update(userId, { login: updated.login });
+          return userResponse;
+        })
+        .mockResolvedValueOnce(updated);
+
+      await expect(userService.findMe(authorizedUser)).resolves.toMatchObject({
+        login: userResponse.login,
+      });
+      await expect(userService.findMe(authorizedUser)).resolves.toMatchObject({
+        login: updated.login,
+      });
+      expect(userRepository.findById).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not cache a missing profile', async () => {
+      vi.mocked(userRepository.findById).mockResolvedValue(null);
+      await expect(userService.findMe(authorizedUser)).rejects.toThrow(
+        NotFoundException,
+      );
+      const version = await cache.get<string>(versionKey);
+
+      expect(version).toBeDefined();
+      expect(await cache.get(`user:${userId}:${version}`)).toBeUndefined();
+    });
   });
 
   describe('update', () => {
@@ -81,7 +148,7 @@ describe('UserService', () => {
       await expect(userService.update(userId, dto)).resolves.toBe(userResponse);
 
       expect(userRepository.update).toHaveBeenCalledWith(userId, dto);
-      expect(cache.del).toHaveBeenCalledWith(`user:${userId}`);
+      expect(await cache.get(versionKey)).toBeTypeOf('string');
     });
   });
 
@@ -113,7 +180,7 @@ describe('UserService', () => {
         oldHash,
         newHash,
       );
-      expect(cache.del).toHaveBeenCalledWith(`user:${userId}`);
+      expect(await cache.get(versionKey)).toBeTypeOf('string');
     });
   });
 
@@ -121,56 +188,8 @@ describe('UserService', () => {
     it('soft delete user and delete all tokens', async () => {
       await expect(userService.softDelete(userId)).resolves.toBe('OK');
 
-      expect(userRepository.softDeletewithToken).toHaveBeenCalledWith(userId);
-      expect(cache.del).toHaveBeenCalledWith(`user:${userId}`);
+      expect(userRepository.softDeleteWithTokens).toHaveBeenCalledWith(userId);
+      expect(await cache.get(versionKey)).toBeTypeOf('string');
     });
-  });
-
-  it('publishes the new transfer once and returns the same balances on replay', async () => {
-    const recipientId = '0b7c1f52-3a4e-4d8b-9c61-2f5e8a9d4b17';
-    const idempotencyKey = '6d2f8e4a-1b3c-4e5f-8a7b-9c0d1e2f3a4b';
-    const transfer = {
-      id: 'a1b2c3d4-0000-4000-8000-000000000001',
-      senderId: userId,
-      senderLogin: userResponse.login,
-      senderOldBalance: new Prisma.Decimal(100),
-      senderNewBalance: new Prisma.Decimal(50),
-      recipientId,
-      recipientLogin: 'recipient',
-      sendedBalance: new Prisma.Decimal(50),
-      idempotencyKey,
-      createdAt: new Date('2026-10-23T12:00:00.000Z'),
-    };
-    vi.mocked(userRepository.findById).mockImplementation((id) =>
-      Promise.resolve({ ...userResponse, id }),
-    );
-    vi.mocked(userRepository.balanceTransfer)
-      .mockResolvedValueOnce({ transfer, created: true })
-      .mockResolvedValueOnce({ transfer, created: false });
-
-    const dto = { recipientId, balance: 50 };
-    const first = await userService.balanceTransfer(
-      dto,
-      userId,
-      idempotencyKey,
-    );
-    const replay = await userService.balanceTransfer(
-      dto,
-      userId,
-      idempotencyKey,
-    );
-
-    expect(first).toMatchObject({ oldBalance: '100.00', newBalance: '50.00' });
-    expect(replay).toEqual(first);
-    expect(notificationClient.emit).toHaveBeenCalledExactlyOnceWith(
-      BALANCE_CREATED_TOPIC,
-      {
-        eventId: transfer.id,
-        fromUserId: userId,
-        toUserId: recipientId,
-        amount: '50.00',
-        occurredAt: transfer.createdAt.toISOString(),
-      },
-    );
   });
 });

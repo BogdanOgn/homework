@@ -8,7 +8,7 @@ import {
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@generated/prisma/client.js';
 import { type ConfigType } from '@nestjs/config';
-import { postgresConfig } from '../../configs/database.config.js';
+import { postgresConfig } from '@config/database.config.js';
 
 @Injectable()
 export class PrismaService

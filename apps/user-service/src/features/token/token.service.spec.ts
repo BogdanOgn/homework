@@ -8,8 +8,8 @@ import type { RefreshToken } from '@generated/prisma/client.js';
 import { TokenRepository } from './token.repository.js';
 import { hashToken } from './utils/hash-token.util.js';
 import { accessTokenConfig, IAccessTokenPayload, Role } from '@app/common';
-import { appConfig } from '../../configs/app.config.js';
-import { JWTConfig } from '../../configs/jwt.config.js';
+import { appConfig } from '@config/app.config.js';
+import { JWTConfig } from '@config/jwt.config.js';
 import type { ConfigType } from '@nestjs/config';
 
 const DAY = 24 * 60 * 60 * 1000;

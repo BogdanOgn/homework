@@ -4,7 +4,7 @@ import { AppModule } from './app.module.js';
 import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import cookieParser from 'cookie-parser';
-import { HttpExceptionFilter, setupSwagger } from '@app/common';
+import { HttpExceptionFilter, requestContext, setupSwagger } from '@app/common';
 import { appConfig } from './configs/app.config.js';
 import { ConfigType } from '@nestjs/config';
 
@@ -16,6 +16,7 @@ async function bootstrap() {
   const { port } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
   app.useLogger(app.get(Logger));
+  app.use(requestContext);
   app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({
@@ -31,6 +32,8 @@ async function bootstrap() {
     tags: [
       { name: 'Auth', description: 'User auth operations' },
       { name: 'User', description: 'User operations' },
+      { name: 'Avatar', description: 'Avatar operations' },
+      { name: 'Balance', description: 'Balance transfers and history' },
       { name: 'AvatarCleanup', description: 'User avatar cleanup operations' },
     ],
   });

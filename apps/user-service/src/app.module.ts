@@ -5,6 +5,9 @@ import { ConfigModule, ConfigType } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { BullModule } from '@nestjs/bullmq';
 import { PrismaModule } from './features/prisma/prisma.module.js';
+import { BalanceModule } from './features/balance/balance.module.js';
+import { AvatarModule } from './features/avatar/avatar.module.js';
+import { withParserErrors } from '@common/middleware/body-parser.middleware.js';
 import { UserModule } from './features/user/user.module.js';
 import { TokenModule } from './features/token/token.module.js';
 import { ImagesModule } from './features/images/images.module.js';
@@ -83,6 +86,8 @@ import { redisConfig } from './configs/redis.config.js';
     AppLoggerModule.forRoot('user-service'),
     PrismaModule,
     UserModule,
+    AvatarModule,
+    BalanceModule,
     AuthModule,
     TokenModule,
     FilesModule,
@@ -99,6 +104,11 @@ import { redisConfig } from './configs/redis.config.js';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(json(), urlencoded({ extended: true })).forRoutes('{*path}');
+    consumer
+      .apply(
+        withParserErrors(json()),
+        withParserErrors(urlencoded({ extended: true })),
+      )
+      .forRoutes('{*path}');
   }
 }

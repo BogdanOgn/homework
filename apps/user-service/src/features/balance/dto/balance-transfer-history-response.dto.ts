@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID } from 'class-validator';
 
-export class UserBalanceTransferHistoryResponseDto {
+export class BalanceTransferHistoryResponseDto {
   @ApiProperty({
     description: 'Transfer id',
     example: '3a855a70-d55c-467e-aa43-e45e583f2345',

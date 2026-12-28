@@ -2,23 +2,26 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEnum,
   IsInt,
-  IsNumber,
   IsOptional,
-  IsPositive,
   IsString,
+  Matches,
+  Max,
   Min,
+  NotContains,
 } from 'class-validator';
-import { SORT_ORDER } from '../enums/sort-order.enum.js';
 import { Type } from 'class-transformer';
-import { SORT_BY_BALANCE_TRANSFERS } from '../enums/sort-by.enum.js';
+import { SORT_ORDER } from '@common/enums/sort-order.enum.js';
+import { SORT_BY_BALANCE_TRANSFERS } from '@common/enums/sort-by.enum.js';
+import { BALANCE_PATTERN } from '../constants/balance.constant.js';
 
-export class UserBalanceTransferHistoryFiltersDto {
+export class BalanceTransferHistoryFiltersDto {
   @ApiPropertyOptional({
     description: 'Search user by login',
     default: 'user',
   })
   @IsOptional()
   @IsString()
+  @NotContains('\u0000')
   search?: string;
 
   @ApiPropertyOptional({
@@ -44,20 +47,22 @@ export class UserBalanceTransferHistoryFiltersDto {
     default: 1,
   })
   @IsOptional()
-  @IsPositive()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Type(() => Number)
-  minBalance?: number;
+  @IsString()
+  @Matches(BALANCE_PATTERN, {
+    message: 'min Balance must be positive with up to 2 decimal places',
+  })
+  minBalance?: string;
 
   @ApiPropertyOptional({
     description: 'Max balance transfer ',
     default: 100,
   })
   @IsOptional()
-  @IsPositive()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Type(() => Number)
-  maxBalance?: number;
+  @IsString()
+  @Matches(BALANCE_PATTERN, {
+    message: 'max Balance must be positive with up to 2 decimal places',
+  })
+  maxBalance?: string;
 
   @ApiPropertyOptional({
     description: 'Current page',
@@ -67,6 +72,7 @@ export class UserBalanceTransferHistoryFiltersDto {
   @IsOptional()
   @Min(1)
   @IsInt()
+  @Max(1000)
   page?: number;
 
   @ApiPropertyOptional({
@@ -77,5 +83,6 @@ export class UserBalanceTransferHistoryFiltersDto {
   @IsOptional()
   @Min(1)
   @IsInt()
+  @Max(1000)
   pageSize?: number;
 }
