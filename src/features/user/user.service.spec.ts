@@ -136,9 +136,7 @@ describe('UserService', () => {
       const version = await cache.get<string>(versionKey);
 
       expect(version).toBeDefined();
-      expect(await cache.get(`user:${userId}:${version}`)).not.toHaveProperty(
-        'role',
-      );
+      expect(await cache.get(`user:${userId}:${version}`)).toBeUndefined();
     });
   });
 

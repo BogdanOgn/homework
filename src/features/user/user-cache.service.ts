@@ -73,10 +73,6 @@ export class UserCacheService {
 
     if (version) return version;
 
-    const newVersion = randomUUID();
-
-    await this.cache.set(key, newVersion, CACHE_VERSION_TTL_MS);
-
-    return newVersion;
+    return this.cache.wrap(key, () => randomUUID(), CACHE_VERSION_TTL_MS);
   }
 }
