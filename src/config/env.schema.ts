@@ -48,11 +48,16 @@ export const avatarCleanupEnvSchema = z.object({
   AVATAR_ABORT_SIGNAL_MS: z.coerce.number().int().positive(),
 });
 
-export const envConfig = z.object({
-  ...appEnvSchema.shape,
-  ...databaseEnvSchema.shape,
-  ...redisEnvSchema.shape,
-  ...JWTEnvSchema.shape,
-  ...s3EnvSchema.shape,
-  ...avatarCleanupEnvSchema.shape,
-});
+export const envConfig = z
+  .object({
+    ...appEnvSchema.shape,
+    ...databaseEnvSchema.shape,
+    ...redisEnvSchema.shape,
+    ...JWTEnvSchema.shape,
+    ...s3EnvSchema.shape,
+    ...avatarCleanupEnvSchema.shape,
+  })
+  .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
+    message: 'Access and refresh secrets must differ',
+    path: ['JWT_REFRESH_SECRET'],
+  });
