@@ -7,13 +7,11 @@ import {
   UserResponse,
   UserResponseWithPassword,
 } from '@features/user/types/user.types.js';
-import {
-  BadRequestException,
-  ConflictException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { ITokenPayload } from '@features/token/types/token.types.js';
+import { Prisma } from '@generated/prisma/client.js';
+import { Role } from '@generated/prisma/enums.js';
 
 vi.mock('bcrypt');
 
@@ -36,6 +34,8 @@ const userResponse: UserResponse = {
   email: existingUserEmail,
   age: 24,
   aboutDescription: 'Lorem ipsum dolor sit amet',
+  balance: new Prisma.Decimal(0),
+  role: Role.USER,
   createdAt: new Date('2026-09-01T13:58:51.326Z'),
   updatedAt: new Date('2026-09-01T13:58:51.326Z'),
   deletedAt: null,
@@ -89,13 +89,14 @@ describe('AuthService', () => {
             findByLogin: vi.fn(),
             create: vi.fn(),
             findByLoginWithPassword: vi.fn(),
-            findById: vi.fn(),
+            findAuthorizationUser: vi.fn(),
           },
         },
         {
           provide: TokenService,
           useValue: {
             generateTokens: vi.fn(),
+            rotateTokens: vi.fn(),
             deleteManyByExpires: vi.fn(),
             deleteManyByToken: vi.fn(),
             deleteManyByUserId: vi.fn(),
@@ -178,17 +179,6 @@ describe('AuthService', () => {
   });
 
   describe('login', () => {
-    it('failed login by login is not pass', async () => {
-      await expect(
-        authService.login({
-          ...loginUserRequest,
-          login: '',
-        }),
-      ).rejects.toThrow(BadRequestException);
-
-      expect(userService.findByLoginWithPassword).not.toHaveBeenCalled();
-    });
-
     it('failed login by user not found', async () => {
       vi.mocked(userService.findByLoginWithPassword).mockResolvedValue(null);
 
@@ -267,35 +257,40 @@ describe('AuthService', () => {
 
   describe('refresh', () => {
     it('successfully refresh tokens', async () => {
-      vi.mocked(tokenService.generateTokens).mockResolvedValue(authResponse);
+      vi.mocked(tokenService.rotateTokens).mockResolvedValue(authResponse);
 
       await expect(
         authService.refresh(tokenPayload, refreshToken),
       ).resolves.toEqual(authResponse);
 
-      expect(tokenService.deleteManyByToken).toHaveBeenCalledWith(refreshToken);
-
-      expect(tokenService.generateTokens).toHaveBeenCalledWith(tokenPayload);
+      expect(tokenService.rotateTokens).toHaveBeenCalledExactlyOnceWith(
+        tokenPayload,
+        refreshToken,
+      );
     });
   });
 
   describe('validate', () => {
-    it('failed validate by user not found', async () => {
-      vi.mocked(userService.findById).mockResolvedValue(null);
+    it('rejects a missing or deleted user', async () => {
+      vi.mocked(userService.findAuthorizationUser).mockResolvedValue(null);
 
       await expect(authService.validate(userId)).rejects.toThrow(
         UnauthorizedException,
       );
 
-      expect(userService.findById).toHaveBeenCalledWith(userId);
+      expect(userService.findAuthorizationUser).toHaveBeenCalledWith(userId);
     });
 
-    it('successfully validate user', async () => {
-      vi.mocked(userService.findById).mockResolvedValue(userResponse);
+    it('uses the current role on every request after a demotion', async () => {
+      const admin = { id: userId, role: Role.ADMIN };
+      const user = { id: userId, role: Role.USER };
+      vi.mocked(userService.findAuthorizationUser)
+        .mockResolvedValueOnce(admin)
+        .mockResolvedValueOnce(user);
 
-      await expect(authService.validate(userId)).resolves.toBe(userResponse);
-
-      expect(userService.findById).toHaveBeenCalledWith(userId);
+      await expect(authService.validate(userId)).resolves.toEqual(admin);
+      await expect(authService.validate(userId)).resolves.toEqual(user);
+      expect(userService.findAuthorizationUser).toHaveBeenCalledTimes(2);
     });
   });
 });

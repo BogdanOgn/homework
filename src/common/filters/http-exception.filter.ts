@@ -9,28 +9,40 @@ import {
 import { Request, Response } from 'express';
 
 @Catch()
-export class HttpExсeptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger(HttpExсeptionFilter.name);
+export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
 
-  catch(exception: HttpException, host: ArgumentsHost) {
+  catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
-    const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+    const httpError =
+      exception instanceof HttpException ? exception : undefined;
+    const status = httpError?.getStatus() ?? HttpStatus.INTERNAL_SERVER_ERROR;
+    const message = httpError?.message ?? 'Internal server error';
+    const detail = httpError?.getResponse();
+    const errors =
+      detail &&
+      typeof detail === 'object' &&
+      'message' in detail &&
+      Array.isArray(detail.message)
+        ? detail.message.filter(
+            (item: unknown): item is string => typeof item === 'string',
+          )
+        : undefined;
 
-    const message =
-      exception instanceof HttpException
-        ? exception.message
-        : 'Internal server error';
+    const logData = { status, method: request.method, path: request.path };
 
-    this.logger.error(message, exception);
+    if (status >= 500) {
+      this.logger.error(logData);
+    } else {
+      this.logger.warn(logData);
+    }
 
     response.status(status).json({
       statusCode: status,
       message,
+      errors,
       timeStamp: new Date(),
       path: request.url,
     });

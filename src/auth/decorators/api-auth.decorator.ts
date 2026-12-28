@@ -3,6 +3,7 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCookieAuth,
+  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiUnauthorizedResponse,
@@ -11,13 +12,35 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { AuthResponseDto } from '../dto/auth.dto.js';
 import { RefreshTokenAuthorization } from './authorization.decorator.js';
 
-export const ApiRegister = () => {
+export const ApiRegister = (): MethodDecorator => {
   return applyDecorators(
     ApiOperation({ summary: 'Register new user' }),
-    ApiOkResponse({ type: AuthResponseDto }),
+    ApiCreatedResponse({ type: AuthResponseDto }),
     ApiBadRequestResponse({ description: 'Incorrect credentials' }),
     ApiConflictResponse({
-      description: 'User with this login already existing',
+      description: 'Conflict request',
+      content: {
+        'application/json': {
+          examples: {
+            emailAlredyExist: {
+              summary: 'Passed email already exist',
+              value: {
+                statusCode: 409,
+                message: 'User with this email already existing',
+                error: 'Conflict',
+              },
+            },
+            usernameAlredyExist: {
+              summary: 'Passed username already exists',
+              value: {
+                statusCode: 409,
+                message: 'User with this username already existing',
+                error: 'Conflict',
+              },
+            },
+          },
+        },
+      },
     }),
     Throttle({ default: { limit: 3, ttl: 60000 } }),
     Post('register'),
@@ -25,7 +48,7 @@ export const ApiRegister = () => {
   );
 };
 
-export const ApiLogin = () => {
+export const ApiLogin = (): MethodDecorator => {
   return applyDecorators(
     ApiOperation({
       summary: 'Login user',
@@ -38,7 +61,7 @@ export const ApiLogin = () => {
     HttpCode(HttpStatus.OK),
   );
 };
-export const ApiLogout = () => {
+export const ApiLogout = (): MethodDecorator => {
   return applyDecorators(
     RefreshTokenAuthorization(),
     ApiOperation({
@@ -50,7 +73,7 @@ export const ApiLogout = () => {
     HttpCode(HttpStatus.OK),
   );
 };
-export const ApiLogoutAll = () => {
+export const ApiLogoutAll = (): MethodDecorator => {
   return applyDecorators(
     RefreshTokenAuthorization(),
     ApiOperation({
@@ -62,7 +85,7 @@ export const ApiLogoutAll = () => {
     HttpCode(HttpStatus.OK),
   );
 };
-export const ApiRefresh = () => {
+export const ApiRefresh = (): MethodDecorator => {
   return applyDecorators(
     RefreshTokenAuthorization(),
     ApiOperation({

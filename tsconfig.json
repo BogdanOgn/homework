@@ -19,15 +19,16 @@
     "skipLibCheck": true,
     "strictNullChecks": true,
     "forceConsistentCasingInFileNames": true,
-    "noImplicitAny": false,
+    "noImplicitAny": true,
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "paths": {
       "@auth/*": ["./src/auth/*"],
       "@common/*": ["./src/common/*"],
-      "@configs/*": ["./src/configs/*"],
+      "@config/*": ["./src/config/*"],
       "@features/*": ["./src/features/*"],
-      "@generated/*": ["./src/generated/*"]
+      "@generated/*": ["./src/generated/*"],
+      "@providers/*": ["./src/providers/*"]
     }
   },
   "include": ["src/**/*"],

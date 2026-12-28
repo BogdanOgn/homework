@@ -1,8 +1,16 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString } from 'class-validator';
-import { SORT_ORDER } from '../enums/sort-order.enum.js';
-import { SORT_BY } from '../enums/sort-by.enum.js';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  NotContains,
+} from 'class-validator';
+import { SORT_ORDER } from '@common/enums/sort-order.enum.js';
+import { SORT_BY_USERS } from '@common/enums/sort-by.enum.js';
 
 export class UsersFiltersDto {
   @ApiPropertyOptional({
@@ -11,6 +19,7 @@ export class UsersFiltersDto {
   })
   @IsOptional()
   @IsString()
+  @NotContains('\u0000')
   search?: string;
 
   @ApiPropertyOptional({
@@ -24,19 +33,22 @@ export class UsersFiltersDto {
 
   @ApiPropertyOptional({
     description: 'user sort by',
-    default: SORT_BY.LOGIN,
-    enum: SORT_BY,
+    default: SORT_BY_USERS.LOGIN,
+    enum: SORT_BY_USERS,
   })
   @IsOptional()
-  @IsEnum(SORT_BY)
-  sortBy?: SORT_BY;
+  @IsEnum(SORT_BY_USERS)
+  sortBy?: SORT_BY_USERS;
 
   @ApiPropertyOptional({
     description: 'current page',
     default: 1,
   })
   @Type(() => Number)
+  @IsOptional()
+  @Min(1)
   @IsInt()
+  @Max(1000)
   page?: number;
 
   @ApiPropertyOptional({
@@ -44,6 +56,9 @@ export class UsersFiltersDto {
     default: 10,
   })
   @Type(() => Number)
+  @IsOptional()
+  @Min(1)
   @IsInt()
+  @Max(1000)
   pageSize?: number;
 }
