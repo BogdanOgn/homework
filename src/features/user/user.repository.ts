@@ -190,7 +190,7 @@ export class UserRepository {
         omit: {
           password: true,
         },
-        where: { id },
+        where: { id, deletedAt: null },
         data: {
           login: dto.login,
           email: dto.email,
