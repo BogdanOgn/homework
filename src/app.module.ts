@@ -16,8 +16,7 @@ import { CacheModule } from '@nestjs/cache-manager';
 import KeyvRedis from '@keyv/redis';
 import { Keyv } from 'keyv';
 import { AvatarCleanupModule } from './features/avatar-cleanup/avatar-cleanup.module.js';
-import { urlencoded } from 'express';
-import { jsonBodyParser } from '@common/middleware/json-body-parser.middleware.js';
+import { json, urlencoded } from 'express';
 import { SerializedRequest, SerializedResponse } from 'pino-std-serializers';
 import { envConfig } from './config/env.schema.js';
 import { appConfig } from './config/app.config.js';
@@ -28,6 +27,7 @@ import { S3Config } from './config/s3.config.js';
 import { avatarCleanupConfig } from './config/avatar-cleanup.config.js';
 import { BalanceModule } from '@features/balance/balance.module.js';
 import { AvatarModule } from '@features/avatar/avatar.module.js';
+import { withParserErrors } from '@common/middleware/body-parser.middleware.js';
 
 @Module({
   imports: [
@@ -125,7 +125,10 @@ import { AvatarModule } from '@features/avatar/avatar.module.js';
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
     consumer
-      .apply(jsonBodyParser, urlencoded({ extended: true }))
+      .apply(
+        withParserErrors(json()),
+        withParserErrors(urlencoded({ extended: true })),
+      )
       .forRoutes('{*path}');
   }
 }
