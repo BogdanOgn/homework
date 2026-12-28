@@ -11,4 +11,9 @@ export const bcryptHash = async (value: string): Promise<string> => {
 export const bcryptCompare = async (
   value: string,
   hashedValue: string,
-): Promise<boolean> => await bcrypt.compare(value, hashedValue);
+): Promise<boolean> => {
+  if (Buffer.byteLength(value, 'utf8') > 72) {
+    return false;
+  }
+  return await bcrypt.compare(value, hashedValue);
+};
