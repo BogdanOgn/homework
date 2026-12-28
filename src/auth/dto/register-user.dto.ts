@@ -10,6 +10,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  NotContains,
 } from 'class-validator';
 
 export class RegisterUserDto {
@@ -26,6 +27,7 @@ export class RegisterUserDto {
   @IsString()
   @MaxLength(30)
   @MinLength(2)
+  @NotContains('\u0000')
   login!: string;
 
   @ApiProperty({

@@ -7,6 +7,7 @@ import {
   Matches,
   Max,
   Min,
+  NotContains,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { SORT_ORDER } from '@common/enums/sort-order.enum.js';
@@ -20,6 +21,7 @@ export class BalanceTransferHistoryFiltersDto {
   })
   @IsOptional()
   @IsString()
+  @NotContains('\u0000')
   search?: string;
 
   @ApiPropertyOptional({
