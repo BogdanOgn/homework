@@ -21,6 +21,13 @@ const savedTransfer: BalanceTransaction = {
   createdAt: new Date('2026-10-23T12:00:00.000Z'),
 };
 
+const expectedResponse = {
+  oldBalance: '100.00',
+  newBalance: '50.00',
+  senderLogin: 'sender',
+  recipientLogin: 'recipient',
+};
+
 describe('BalanceRepository', () => {
   let balanceRepository: BalanceRepository;
 
@@ -30,9 +37,13 @@ describe('BalanceRepository', () => {
       create: vi.fn(),
     },
     user: {
+      findFirst: vi.fn(),
       updateManyAndReturn: vi.fn(),
     },
   };
+
+  const runTransaction = (callback: (client: typeof tx) => Promise<unknown>) =>
+    callback(tx);
 
   const prismaService = {
     $transaction: vi.fn(),
@@ -42,7 +53,8 @@ describe('BalanceRepository', () => {
   };
 
   beforeEach(async () => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    prismaService.$transaction.mockImplementation(runTransaction);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -58,7 +70,60 @@ describe('BalanceRepository', () => {
   });
 
   describe('balanceTransfer', () => {
-    it('two concurrent requests with the same key debit once and return the same result', async () => {
+    it('replays a saved transfer even when the recipient is no longer active', async () => {
+      tx.balanceTransaction.findUnique.mockResolvedValue(savedTransfer);
+      tx.user.findFirst.mockResolvedValue(null);
+
+      const result = await balanceRepository.balanceTransfer(
+        senderId,
+        recipientId,
+        '50.00',
+        idempotencyKey,
+      );
+
+      expect(result).toEqual({ isReplay: true, response: expectedResponse });
+      expect(tx.balanceTransaction.findUnique).toHaveBeenCalledWith({
+        where: { senderId_idempotencyKey: { senderId, idempotencyKey } },
+      });
+      expect(tx.user.findFirst).not.toHaveBeenCalled();
+      expect(tx.user.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(tx.balanceTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a changed amount for the same key before updating balances', async () => {
+      tx.balanceTransaction.findUnique.mockResolvedValue(savedTransfer);
+
+      await expect(
+        balanceRepository.balanceTransfer(
+          senderId,
+          recipientId,
+          '51.00',
+          idempotencyKey,
+        ),
+      ).resolves.toEqual({ idempotencyKeyException: true });
+      expect(tx.user.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(tx.balanceTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('aborts a new transfer when the recipient is no longer active', async () => {
+      tx.balanceTransaction.findUnique.mockResolvedValue(null);
+      tx.user.updateManyAndReturn
+        .mockResolvedValueOnce([{ id: senderId }])
+        .mockResolvedValueOnce([]);
+      tx.user.findFirst.mockResolvedValue(null);
+
+      const result = await balanceRepository.balanceTransfer(
+        senderId,
+        recipientId,
+        '50.00',
+        idempotencyKey,
+      );
+
+      expect(result).toEqual({ recipientNotFound: true });
+      expect(tx.balanceTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('returns the saved transfer after a concurrent unique constraint conflict', async () => {
       tx.balanceTransaction.findUnique.mockResolvedValue(null);
       tx.balanceTransaction.create.mockResolvedValue(savedTransfer);
       tx.user.updateManyAndReturn
@@ -78,9 +143,7 @@ describe('BalanceRepository', () => {
         ]);
 
       prismaService.$transaction
-        .mockImplementationOnce((callback: (client: typeof tx) => unknown) =>
-          callback(tx),
-        )
+        .mockImplementationOnce(runTransaction)
         .mockRejectedValueOnce(
           new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
             code: 'P2002',
@@ -106,15 +169,8 @@ describe('BalanceRepository', () => {
         ),
       ]);
 
-      const expected = {
-        oldBalance: '100.00',
-        newBalance: '50.00',
-        senderLogin: 'sender',
-        recipientLogin: 'recipient',
-      };
-
-      expect(first).toEqual({ isReplay: false, response: expected });
-      expect(second).toEqual({ isReplay: true, response: expected });
+      expect(first).toEqual({ isReplay: false, response: expectedResponse });
+      expect(second).toEqual({ isReplay: true, response: expectedResponse });
       expect(tx.user.updateManyAndReturn).toHaveBeenCalledTimes(2);
       expect(tx.balanceTransaction.create).toHaveBeenCalledTimes(1);
     });

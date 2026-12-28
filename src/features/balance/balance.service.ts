@@ -12,7 +12,6 @@ import { IBalanceTransferResponse } from './types/balance.types.js';
 import { BalanceTransferHistoryFiltersDto } from './dto/balance-transfer-history-filters.dto.js';
 import { BalanceTransferHistoryListResponseDto } from './dto/balance-transfer-history-list-response.dto.js';
 import { BalanceRepository } from './balance.repository.js';
-import { UserService } from '@features/user/user.service.js';
 
 @Injectable()
 export class BalanceService {
@@ -21,7 +20,6 @@ export class BalanceService {
   constructor(
     private readonly userCache: UserCacheService,
     private readonly balanceRepository: BalanceRepository,
-    private readonly userService: UserService,
   ) {}
 
   async balanceTransfer(
@@ -37,19 +35,6 @@ export class BalanceService {
 
     if (userId === recipientId) {
       throw new BadRequestException('Unable to transfer funds to yourself');
-    }
-
-    const [senderUser, recipientUser] = await Promise.all([
-      this.userService.findById(userId),
-      this.userService.findById(recipientId),
-    ]);
-
-    if (!senderUser) {
-      throw new NotFoundException('Sender User not found');
-    }
-
-    if (!recipientUser) {
-      throw new NotFoundException('Recipient User not found');
     }
 
     const transfer = await this.balanceRepository.balanceTransfer(

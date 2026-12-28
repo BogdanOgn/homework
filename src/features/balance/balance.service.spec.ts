@@ -7,7 +7,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createCache } from 'cache-manager';
-import { UserService } from '@features/user/user.service.js';
 import { UserCacheService } from '@features/user/user-cache.service.js';
 import { BalanceService } from './balance.service.js';
 import { BalanceRepository } from './balance.repository.js';
@@ -16,11 +15,17 @@ const senderId = 'fe46a3d6-7f2a-41d4-b008-e7b8265c7de8';
 const recipientId = '0b7c1f52-3a4e-4d8b-9c61-2f5e8a9d4b17';
 const idempotencyKey = '6d2f8e4a-1b3c-4e5f-8a7b-9c0d1e2f3a4b';
 const dto = { recipientId, balance: '1.00' };
+const transfer = {
+  oldBalance: '5.00',
+  newBalance: '4.00',
+  senderLogin: 'Alice',
+  recipientLogin: 'Bob',
+};
 
 describe('BalanceService', () => {
   let service: BalanceService;
   let cache: ReturnType<typeof createCache>;
-  const findById = vi.fn();
+  let userCache: UserCacheService;
   const repository = {
     balanceTransfer: vi.fn<BalanceRepository['balanceTransfer']>(),
     getBalanceTransferHistory:
@@ -30,26 +35,19 @@ describe('BalanceService', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     cache = createCache();
-    findById.mockImplementation((id: string) => Promise.resolve({ id }));
     const moduleRef = await Test.createTestingModule({
       providers: [
         BalanceService,
         UserCacheService,
         { provide: CACHE_MANAGER, useValue: cache },
-        { provide: UserService, useValue: { findById } },
         { provide: BalanceRepository, useValue: repository },
       ],
     }).compile();
     service = moduleRef.get(BalanceService);
+    userCache = moduleRef.get(UserCacheService);
   });
 
   it('passes the exact amount and changes both profile versions after a transfer', async () => {
-    const transfer = {
-      oldBalance: '5.00',
-      newBalance: '4.00',
-      senderLogin: 'Alice',
-      recipientLogin: 'Bob',
-    };
     repository.balanceTransfer.mockResolvedValue({
       isReplay: false,
       response: transfer,
@@ -73,18 +71,20 @@ describe('BalanceService', () => {
     await expect(
       service.balanceTransfer(dto, recipientId, idempotencyKey),
     ).rejects.toThrow(BadRequestException);
-    expect(findById).not.toHaveBeenCalled();
     expect(repository.balanceTransfer).not.toHaveBeenCalled();
   });
 
-  it('does not debit the sender if the recipient is missing', async () => {
-    findById
-      .mockResolvedValueOnce({ id: senderId })
-      .mockResolvedValueOnce(null);
+  it('returns the saved response on replay without invalidating the cache', async () => {
+    const invalidate = vi.spyOn(userCache, 'invalidate');
+    repository.balanceTransfer.mockResolvedValue({
+      isReplay: true,
+      response: transfer,
+    });
+
     await expect(
       service.balanceTransfer(dto, senderId, idempotencyKey),
-    ).rejects.toThrow(NotFoundException);
-    expect(repository.balanceTransfer).not.toHaveBeenCalled();
+    ).resolves.toEqual(transfer);
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
   it.each([
