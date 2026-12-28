@@ -3,6 +3,7 @@ import {
   FileTypeValidator,
   Param,
   ParseFilePipe,
+  ParseUUIDPipe,
   Query,
   UploadedFile,
 } from '@nestjs/common';
@@ -41,16 +42,16 @@ export class AvatarController {
 
   @ApiAvatarDelete()
   async avatarDelete(
-    @Param('avatarId') avatarId: string,
-    @AuthorizedUserData('id') userId: string,
+    @Param('avatarId', ParseUUIDPipe) avatarId: string,
+    @AuthorizedUserData('id', ParseUUIDPipe) userId: string,
   ): Promise<string> {
     return this.avatarService.avatarSoftDelete(avatarId, userId);
   }
 
   @ApiAvatarRestore()
   async avatarRestore(
-    @Param('avatarId') avatarId: string,
-    @AuthorizedUserData('id') userId: string,
+    @Param('avatarId', ParseUUIDPipe) avatarId: string,
+    @AuthorizedUserData('id', ParseUUIDPipe) userId: string,
   ): Promise<UploadAvatarResponse> {
     return await this.avatarService.avatarRestore(avatarId, userId);
   }
@@ -58,7 +59,7 @@ export class AvatarController {
   @ApiAvatarFindAll()
   async avatarFindAll(
     @Query() filters: AvatarFiltersDto,
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @AuthorizedUserData('id') currentUserId: string,
   ): Promise<UploadAvatarResponse[]> {
     return await this.avatarService.avatarFindAll({
