@@ -16,7 +16,7 @@ export class ImagesService {
     file: IUploadedMulterFile,
     folder: FOLDERS,
   ): Promise<UploadFileResultDto> {
-    const name = changeFileName(file.originalname);
+    const name = changeFileName(file.mimetype);
 
     return await this.fileService.uploadFile({
       file,

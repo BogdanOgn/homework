@@ -30,7 +30,10 @@ export class AvatarController {
     @UploadedFile(
       new ParseFilePipe({
         validators: [
-          new FileTypeValidator({ fileType: /^image\/(jpeg|png)$/ }),
+          new FileTypeValidator({
+            fileType: /^image\/(jpeg|png)$/,
+            overrideMimeType: true,
+          }),
         ],
       }),
     )

@@ -1,7 +1,6 @@
 import { randomUUID } from 'crypto';
-import { extname } from 'path';
 
-export function changeFileName(name: string): string {
-  const extension = extname(name).toLowerCase();
+export function changeFileName(mimetype: string): string {
+  const extension = mimetype === 'image/jpeg' ? '.jpg' : '.png';
   return `${randomUUID()}${extension}`;
 }
