@@ -122,6 +122,10 @@ export class AvatarService {
         userId,
       );
 
+      if ('userNotFound' in restoredAvatar) {
+        throw new NotFoundException('User not found');
+      }
+
       if ('hasLimit' in restoredAvatar) {
         throw new UnprocessableEntityException('Image upload limit exceeded');
       }

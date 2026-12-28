@@ -25,4 +25,5 @@ export type AvatarRestoreResult =
   | UploadAvatarResponse
   | { hasLimit: true }
   | { isConflict: true }
-  | { avatarNotFound: true };
+  | { avatarNotFound: true }
+  | { userNotFound: true };

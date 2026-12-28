@@ -71,12 +71,7 @@ export class AvatarRepository {
     return transactionWithRetry(() => {
       return this.prismaService.$transaction(
         async (tx) => {
-          const [user] = await tx.$queryRaw<{ id: string }[]>`
-            SELECT id FROM users
-            WHERE id = ${userId} AND deleted_at IS NULL
-            FOR UPDATE
-          `;
-
+          const user = await this.lockActiveUser(tx, userId);
           if (!user) {
             return { userNotFound: true };
           }
@@ -130,6 +125,11 @@ export class AvatarRepository {
     return transactionWithRetry(() => {
       return this.prismaService.$transaction(
         async (tx) => {
+          const user = await this.lockActiveUser(tx, userId);
+          if (!user) {
+            return { userNotFound: true };
+          }
+
           const totalAvatars = await tx.avatar.count({
             where: {
               userId,
@@ -222,5 +222,18 @@ export class AvatarRepository {
 
   private getAvatarCleanupMs(): Date {
     return new Date(Date.now() - this.AVATAR_CLEANUP_MS);
+  }
+
+  private async lockActiveUser(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<{ id: string } | undefined> {
+    const [user] = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM users
+            WHERE id = ${userId} AND deleted_at IS NULL
+            FOR UPDATE
+          `;
+
+    return user;
   }
 }
