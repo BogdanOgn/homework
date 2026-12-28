@@ -77,5 +77,6 @@ export class RegisterUserDto {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
+  @NotContains('\u0000')
   aboutDescription?: string | null;
 }
