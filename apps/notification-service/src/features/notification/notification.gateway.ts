@@ -14,8 +14,8 @@ import type {
 } from './types/notification.types.js';
 import { AccessTokenService, type ITransferNotification } from '@app/common';
 import { InjectMetric } from '@willsoto/nestjs-prometheus';
-import { NOTIFICATION_WS_CONNECTIONS } from '../../constants/notification-metrics.constant.js';
 import { Gauge } from '@prometheus-io/client';
+import { NOTIFICATION_WS_CONNECTIONS } from '../../common/constants/notification-metrics.constant.js';
 
 @WebSocketGateway({
   namespace: 'notifications',

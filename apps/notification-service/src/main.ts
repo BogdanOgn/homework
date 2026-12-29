@@ -7,6 +7,7 @@ import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import type { ConfigType } from '@nestjs/config';
 import { appConfig } from './configs/app.config.js';
 import { Logger } from 'nestjs-pino';
+import { ensureKafkaTopics } from './common/helpers/ensure-kafka-topics.helper.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(NotificationServiceModule, {
@@ -45,6 +46,9 @@ async function bootstrap() {
     appName: 'Notification Service',
     tags: [{ name: 'Notification', description: 'Notification operations' }],
   });
+
+  await ensureKafkaTopics(brokers);
+
   await app.startAllMicroservices();
   await app.listen(port);
 }

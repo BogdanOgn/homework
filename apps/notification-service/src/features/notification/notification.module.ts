@@ -10,7 +10,7 @@ import {
   NotificationSchema,
 } from './schemas/notification.schema.js';
 import { makeGaugeProvider } from '@willsoto/nestjs-prometheus';
-import { NOTIFICATION_WS_CONNECTIONS } from '../../constants/notification-metrics.constant.js';
+import { NOTIFICATION_WS_CONNECTIONS } from '../../common/constants/notification-metrics.constant.js';
 
 @Module({
   imports: [
