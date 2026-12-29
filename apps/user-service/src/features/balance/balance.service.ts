@@ -1,18 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 
-import { ClientKafka } from '@nestjs/microservices';
-import {
-  BALANCE_CREATED_TOPIC,
-  type ITransferNotification,
-  NOTIFICATION_SERVICE,
-} from '@app/common';
 import { UserCacheService } from '@features/user/user-cache.service.js';
 import { BalanceTransferDto } from './dto/balance-transfer.dto.js';
 import { IBalanceTransferResponse } from './types/balance.types.js';
@@ -25,8 +18,6 @@ export class BalanceService {
   private readonly logger = new Logger(BalanceService.name);
 
   constructor(
-    @Inject(NOTIFICATION_SERVICE)
-    private readonly notificationClient: ClientKafka,
     private readonly userCache: UserCacheService,
     private readonly balanceRepository: BalanceRepository,
   ) {}
@@ -90,15 +81,6 @@ export class BalanceService {
       '[Balance Transfer]: Transfer balance',
     );
 
-    const { transaction } = transfer;
-    const notificationEvent: ITransferNotification = {
-      eventId: transaction.id,
-      fromUserId: transaction.senderId,
-      toUserId: transaction.recipientId,
-      amount: transaction.sendedBalance.toFixed(2),
-      occurredAt: transaction.createdAt.toISOString(),
-    };
-    this.notificationClient.emit(BALANCE_CREATED_TOPIC, notificationEvent);
     return transfer.response;
   }
 

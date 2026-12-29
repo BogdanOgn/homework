@@ -14,6 +14,7 @@ import { BalanceTransferHistoryFiltersDto } from './dto/balance-transfer-history
 import { BalanceTransferHistoryListResponseDto } from './dto/balance-transfer-history-list-response.dto.js';
 import { SORT_ORDER } from '@common/enums/sort-order.enum.js';
 import { SORT_BY_BALANCE_TRANSFERS } from '@common/enums/sort-by.enum.js';
+import { BALANCE_CREATED_TOPIC } from '@app/common';
 
 class TransferRecipientNotFoundError extends Error {}
 class TransferRecipientBalanceExceededError extends Error {}
@@ -101,6 +102,21 @@ export class BalanceRepository {
                 recipientLogin: recipientUpdated.login,
                 sendedBalance,
                 idempotencyKey,
+              },
+            });
+
+            const notificationEvent = {
+              eventId: balanceHistory.id,
+              fromUserId: balanceHistory.senderId,
+              toUserId: balanceHistory.recipientId,
+              amount: balanceHistory.sendedBalance.toFixed(2),
+              occurredAt: balanceHistory.createdAt.toISOString(),
+            };
+
+            await tx.outbox.create({
+              data: {
+                topic: BALANCE_CREATED_TOPIC,
+                payload: notificationEvent,
               },
             });
 

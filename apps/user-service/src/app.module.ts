@@ -32,6 +32,7 @@ import { postgresConfig } from './configs/database.config.js';
 import { S3Config } from './configs/s3.config.js';
 import { avatarCleanupConfig } from './configs/avatar-cleanup.config.js';
 import { redisConfig } from './configs/redis.config.js';
+import { OutboxModule } from '@features/outbox/outbox.module.js';
 
 @Module({
   imports: [
@@ -93,6 +94,7 @@ import { redisConfig } from './configs/redis.config.js';
     FilesModule,
     ImagesModule,
     AvatarCleanupModule,
+    OutboxModule,
   ],
   controllers: [],
   providers: [

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
+import { BALANCE_CREATED_TOPIC } from '@app/common';
 import { BalanceTransaction, Prisma } from '@generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BalanceRepository } from './balance.repository.js';
@@ -36,6 +37,9 @@ describe('BalanceRepository', () => {
       findUnique: vi.fn(),
       create: vi.fn(),
     },
+    outbox: {
+      create: vi.fn(),
+    },
     user: {
       findFirst: vi.fn(),
       updateManyAndReturn: vi.fn(),
@@ -70,6 +74,62 @@ describe('BalanceRepository', () => {
   });
 
   describe('balanceTransfer', () => {
+    function mockNewTransfer(): void {
+      tx.balanceTransaction.findUnique.mockResolvedValue(null);
+      tx.balanceTransaction.create.mockResolvedValue(savedTransfer);
+      tx.user.updateManyAndReturn
+        .mockResolvedValueOnce([
+          { id: senderId, login: 'sender', balance: new Prisma.Decimal(50) },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: recipientId,
+            login: 'recipient',
+            balance: new Prisma.Decimal(50),
+          },
+        ]);
+    }
+
+    it('saves the transfer notification in the same transaction', async () => {
+      mockNewTransfer();
+
+      await balanceRepository.balanceTransfer(
+        senderId,
+        recipientId,
+        '50.00',
+        idempotencyKey,
+      );
+
+      expect(prismaService.$transaction).toHaveBeenCalledTimes(1);
+      expect(tx.outbox.create).toHaveBeenCalledExactlyOnceWith({
+        data: {
+          topic: BALANCE_CREATED_TOPIC,
+          payload: {
+            eventId: savedTransfer.id,
+            fromUserId: senderId,
+            toUserId: recipientId,
+            amount: '50.00',
+            occurredAt: savedTransfer.createdAt.toISOString(),
+          },
+        },
+      });
+    });
+
+    it('rejects the transfer if the outbox write fails', async () => {
+      mockNewTransfer();
+      const error = new Error('Outbox write failed');
+      tx.outbox.create.mockRejectedValueOnce(error);
+
+      await expect(
+        balanceRepository.balanceTransfer(
+          senderId,
+          recipientId,
+          '50.00',
+          idempotencyKey,
+        ),
+      ).rejects.toBe(error);
+    });
+
     it('replays a saved transfer even when the recipient is no longer active', async () => {
       tx.balanceTransaction.findUnique.mockResolvedValue(savedTransfer);
       tx.user.findFirst.mockResolvedValue(null);
@@ -88,6 +148,7 @@ describe('BalanceRepository', () => {
       expect(tx.user.findFirst).not.toHaveBeenCalled();
       expect(tx.user.updateManyAndReturn).not.toHaveBeenCalled();
       expect(tx.balanceTransaction.create).not.toHaveBeenCalled();
+      expect(tx.outbox.create).not.toHaveBeenCalled();
     });
 
     it('rejects a changed amount for the same key before updating balances', async () => {
@@ -103,6 +164,7 @@ describe('BalanceRepository', () => {
       ).resolves.toEqual({ idempotencyKeyException: true });
       expect(tx.user.updateManyAndReturn).not.toHaveBeenCalled();
       expect(tx.balanceTransaction.create).not.toHaveBeenCalled();
+      expect(tx.outbox.create).not.toHaveBeenCalled();
     });
 
     it('aborts a new transfer when the recipient is no longer active', async () => {
@@ -121,26 +183,11 @@ describe('BalanceRepository', () => {
 
       expect(result).toEqual({ recipientNotFound: true });
       expect(tx.balanceTransaction.create).not.toHaveBeenCalled();
+      expect(tx.outbox.create).not.toHaveBeenCalled();
     });
 
     it('returns the saved transfer after a concurrent unique constraint conflict', async () => {
-      tx.balanceTransaction.findUnique.mockResolvedValue(null);
-      tx.balanceTransaction.create.mockResolvedValue(savedTransfer);
-      tx.user.updateManyAndReturn
-        .mockResolvedValueOnce([
-          {
-            id: senderId,
-            login: 'sender',
-            balance: new Prisma.Decimal(50),
-          },
-        ])
-        .mockResolvedValueOnce([
-          {
-            id: recipientId,
-            login: 'recipient',
-            balance: new Prisma.Decimal(50),
-          },
-        ]);
+      mockNewTransfer();
 
       prismaService.$transaction
         .mockImplementationOnce(runTransaction)
@@ -177,6 +224,7 @@ describe('BalanceRepository', () => {
       expect(second).toEqual({ isReplay: true, response: expectedResponse });
       expect(tx.user.updateManyAndReturn).toHaveBeenCalledTimes(2);
       expect(tx.balanceTransaction.create).toHaveBeenCalledTimes(1);
+      expect(tx.outbox.create).toHaveBeenCalledTimes(1);
     });
   });
 });

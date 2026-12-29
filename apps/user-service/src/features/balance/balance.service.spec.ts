@@ -7,7 +7,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createCache } from 'cache-manager';
-import { BALANCE_CREATED_TOPIC, NOTIFICATION_SERVICE } from '@app/common';
 import { Prisma } from '@generated/prisma/client.js';
 import { UserCacheService } from '@features/user/user-cache.service.js';
 import { BalanceService } from './balance.service.js';
@@ -28,7 +27,6 @@ describe('BalanceService', () => {
   let service: BalanceService;
   let cache: ReturnType<typeof createCache>;
   let userCache: UserCacheService;
-  const notificationClient = { emit: vi.fn() };
   const repository = {
     balanceTransfer: vi.fn<BalanceRepository['balanceTransfer']>(),
     getBalanceTransferHistory:
@@ -41,7 +39,6 @@ describe('BalanceService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         BalanceService,
-        { provide: NOTIFICATION_SERVICE, useValue: notificationClient },
         UserCacheService,
         { provide: CACHE_MANAGER, useValue: cache },
         { provide: BalanceRepository, useValue: repository },
@@ -77,16 +74,6 @@ describe('BalanceService', () => {
       '1.00',
       idempotencyKey,
     );
-    expect(notificationClient.emit).toHaveBeenCalledExactlyOnceWith(
-      BALANCE_CREATED_TOPIC,
-      {
-        eventId: 'a1b2c3d4-0000-4000-8000-000000000001',
-        fromUserId: senderId,
-        toUserId: recipientId,
-        amount: '1.00',
-        occurredAt: '2026-10-23T03:00:00.000Z',
-      },
-    );
     for (const id of [senderId, recipientId]) {
       expect(await cache.get(`user:${id}:version`)).toBeTypeOf('string');
     }
@@ -111,7 +98,6 @@ describe('BalanceService', () => {
       service.balanceTransfer(dto, senderId, idempotencyKey),
     ).resolves.toEqual(transfer);
     expect(invalidate).not.toHaveBeenCalled();
-    expect(notificationClient.emit).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -128,7 +114,6 @@ describe('BalanceService', () => {
       await expect(
         service.balanceTransfer(dto, senderId, idempotencyKey),
       ).rejects.toThrow(error);
-      expect(notificationClient.emit).not.toHaveBeenCalled();
       expect(await cache.get('user:list')).toBeUndefined();
     },
   );
