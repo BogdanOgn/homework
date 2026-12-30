@@ -1,62 +1,62 @@
 import { PrismaService } from '@features/prisma/prisma.service.js';
-import { Outbox } from '@generated/prisma/client.js';
+import type { Outbox, Prisma } from '@generated/prisma/client.js';
 import { OutboxStatus } from '@generated/prisma/enums.js';
 import { Injectable } from '@nestjs/common';
+import { OUTBOX_LEASE_MS } from './constants/outbox.constants.js';
+import type { OutboxClaim } from './types/outbox.types.js';
 
 @Injectable()
 export class OutboxRepository {
   constructor(private readonly prismaService: PrismaService) {}
 
-  async findPending(): Promise<Outbox[]> {
-    const pendingEvents = await this.prismaService.outbox.findMany({
-      where: {
-        status: OutboxStatus.PENDING,
-        nextAttemptAt: {
-          lte: new Date(),
-        },
-      },
+  private availableAt(now: Date): Prisma.OutboxWhereInput {
+    return {
+      OR: [
+        { status: OutboxStatus.PENDING, nextAttemptAt: { lte: now } },
+        { status: OutboxStatus.PROCESSING, processingUntil: { lte: now } },
+      ],
+    };
+  }
+
+  async findAvailable(): Promise<Outbox[]> {
+    return this.prismaService.outbox.findMany({
+      where: this.availableAt(new Date()),
       take: 10,
       orderBy: [{ nextAttemptAt: 'asc' }, { createdAt: 'asc' }],
     });
-
-    return pendingEvents;
   }
 
-  async markAsProcessing(id: string, attempts: number): Promise<boolean> {
+  async claim(id: string, attempts: number): Promise<OutboxClaim | null> {
+    const now = new Date();
+    const processingUntil = new Date(now.getTime() + OUTBOX_LEASE_MS);
     const { count } = await this.prismaService.outbox.updateMany({
-      where: {
-        id,
-        attempts,
-        status: OutboxStatus.PENDING,
-        nextAttemptAt: { lte: new Date() },
-      },
-      data: { status: OutboxStatus.PROCESSING },
+      where: { id, attempts, ...this.availableAt(now) },
+      data: { status: OutboxStatus.PROCESSING, processingUntil },
     });
-    return count === 1;
+    return count === 1 ? { id, processingUntil } : null;
   }
 
-  async markAsPublished(id: string): Promise<void> {
+  async markAsPublished(claim: OutboxClaim): Promise<void> {
     await this.prismaService.outbox.updateMany({
-      where: { id, status: OutboxStatus.PROCESSING },
+      where: { ...claim, status: OutboxStatus.PROCESSING },
       data: {
         status: OutboxStatus.PUBLISHED,
+        processingUntil: null,
         publishedAt: new Date(),
       },
     });
   }
 
   async recordFailure(
-    id: string,
+    claim: OutboxClaim,
     status: typeof OutboxStatus.PENDING | typeof OutboxStatus.FAILED,
     nextAttemptAt: Date,
   ): Promise<void> {
     await this.prismaService.outbox.updateMany({
-      where: {
-        id,
-        status: OutboxStatus.PROCESSING,
-      },
+      where: { ...claim, status: OutboxStatus.PROCESSING },
       data: {
         status,
+        processingUntil: null,
         attempts: { increment: 1 },
         nextAttemptAt,
       },

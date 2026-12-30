@@ -22,7 +22,7 @@ export class OutboxService {
 
   @Interval(1000)
   async processPendingEvents(): Promise<void> {
-    const events = await this.outboxRepository.findPending();
+    const events = await this.outboxRepository.findAvailable();
     for (const event of events) {
       await this.processEvent(event);
     }
@@ -30,9 +30,9 @@ export class OutboxService {
 
   private async processEvent(event: Outbox): Promise<void> {
     const { id, payload, topic, attempts } = event;
-    const claimed = await this.outboxRepository.markAsProcessing(id, attempts);
+    const claim = await this.outboxRepository.claim(id, attempts);
 
-    if (!claimed) return;
+    if (!claim) return;
 
     try {
       await lastValueFrom(this.notificationClient.emit(topic, payload));
@@ -43,12 +43,12 @@ export class OutboxService {
       const delay = OUTBOX_RETRY_DELAY_MS * 2 ** attempts;
       const nextAttemptAt = new Date(Date.now() + delay);
       await this.outboxRepository.recordFailure(
-        id,
+        claim,
         isFailed ? OutboxStatus.FAILED : OutboxStatus.PENDING,
         nextAttemptAt,
       );
       return;
     }
-    await this.outboxRepository.markAsPublished(id);
+    await this.outboxRepository.markAsPublished(claim);
   }
 }

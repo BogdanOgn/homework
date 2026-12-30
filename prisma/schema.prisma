@@ -93,14 +93,16 @@ model BalanceTransaction {
 }
 
 model Outbox {
-  id            String       @id @default(uuid())
-  topic         String
-  payload       Json
-  status        OutboxStatus @default(PENDING)
-  attempts      Int          @default(0)
-  nextAttemptAt DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
-  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  publishedAt   DateTime?    @map("published_at") @db.Timestamptz(3)
+  id              String       @id @default(uuid())
+  topic           String
+  payload         Json
+  status          OutboxStatus @default(PENDING)
+  attempts        Int          @default(0)
+  nextAttemptAt   DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  processingUntil DateTime?    @map("processing_until") @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  publishedAt     DateTime?    @map("published_at") @db.Timestamptz(3)
 
   @@index([nextAttemptAt, createdAt], map: "outbox_pending_idx", where: raw("status = 'PENDING'"))
+  @@index([processingUntil], map: "outbox_processing_idx", where: raw("status = 'PROCESSING'"))
 }
