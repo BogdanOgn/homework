@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
 import { NotificationGateway } from './notification.gateway.js';
-import { AccessTokenModule, JwtStrategy } from '@app/common';
+import { AccessTokenModule } from '@app/common';
 import { NotificationController } from './notification.controller.js';
-import { PassportModule } from '@nestjs/passport';
 import { NotificationService } from './notification.service.js';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
@@ -21,12 +20,10 @@ import { NOTIFICATION_WS_CONNECTIONS } from '../../common/constants/notification
       },
     ]),
     AccessTokenModule,
-    PassportModule,
   ],
   controllers: [NotificationController],
   providers: [
     NotificationGateway,
-    JwtStrategy,
     NotificationService,
     makeGaugeProvider({
       name: NOTIFICATION_WS_CONNECTIONS,
