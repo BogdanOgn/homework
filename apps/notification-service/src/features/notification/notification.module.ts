@@ -18,6 +18,7 @@ import { NotificationRepository } from './notification.repository.js';
       {
         name: Notification.name,
         schema: NotificationSchema,
+        waitForModelInit: true,
       },
     ]),
     AccessTokenModule,
