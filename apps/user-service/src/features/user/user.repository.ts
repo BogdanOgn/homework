@@ -291,12 +291,20 @@ export class UserRepository {
     };
   }
 
-  private throwUserWriteError(error: unknown): { userConflict: true } {
+  private throwUserWriteError(
+    error: unknown,
+  ): { userConflict: true } | { userNotFound: true } {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
       return { userConflict: true };
+    }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      return { userNotFound: true };
     }
     throw error;
   }

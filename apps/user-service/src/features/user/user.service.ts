@@ -34,6 +34,9 @@ export class UserService {
     if ('userConflict' in user) {
       throw new ConflictException('Login or email already exists');
     }
+    if ('userNotFound' in user) {
+      throw new NotFoundException('User not found');
+    }
     await this.userCache.invalidate();
 
     return user;
@@ -92,6 +95,9 @@ export class UserService {
     const user = await this.userRepository.update(id, dto);
     if ('userConflict' in user) {
       throw new ConflictException('Login or email already exists');
+    }
+    if ('userNotFound' in user) {
+      throw new NotFoundException('User not found');
     }
     await this.userCache.invalidate(id);
 

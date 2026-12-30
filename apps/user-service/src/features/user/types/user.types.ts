@@ -33,4 +33,5 @@ export type RequestUser = AuthorizedUser | RefreshAuthorizedUser;
 
 export type RequestWithUser = Request & { user?: RequestUser };
 
-export type UserWriteResult = UserResponse | { userConflict: true };
+export type UserWriteResult =
+  UserResponse | { userConflict: true } | { userNotFound: true };
