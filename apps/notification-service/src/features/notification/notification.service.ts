@@ -21,6 +21,10 @@ export class NotificationService {
     private readonly notificationGateway: NotificationGateway,
   ) {}
 
+  sendNotification(userId: string, payload: ITransferNotification): void {
+    this.notificationGateway.sendNotification(userId, payload);
+  }
+
   async handleTransactionNotification(
     dto: ITransferNotification,
     context: KafkaContext,

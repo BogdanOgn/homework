@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { NotificationGateway } from './notification.gateway.js';
-import { AccessTokenModule } from '@app/common';
+import { AccessTokenModule, JwtStrategy } from '@app/common';
 import { NotificationController } from './notification.controller.js';
 import { NotificationService } from './notification.service.js';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -25,6 +25,7 @@ import { NotificationRepository } from './notification.repository.js';
   ],
   controllers: [NotificationController],
   providers: [
+    JwtStrategy,
     NotificationGateway,
     NotificationService,
     NotificationRepository,
