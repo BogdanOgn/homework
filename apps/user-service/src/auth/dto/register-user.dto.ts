@@ -16,7 +16,7 @@ import {
 export class RegisterUserDto {
   @ApiProperty({
     example: 'user',
-    description: 'user login for register account',
+    description: 'User login',
     minLength: 2,
     maxLength: 30,
   })
@@ -43,7 +43,9 @@ export class RegisterUserDto {
 
   @ApiProperty({
     default: 'user123',
-    description: 'user password for register account',
+    description: 'User password',
+    minLength: 3,
+    maxLength: 128,
   })
   @IsNotEmpty()
   @IsString()
