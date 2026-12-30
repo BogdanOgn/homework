@@ -7,6 +7,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Logger } from '@nestjs/common';
+import type { Packet } from 'engine.io-parser';
 import type {
   NotificationNamespace,
   IPongResponse,
@@ -54,7 +55,7 @@ export class NotificationGateway
       connectedAt: new Date().toISOString(),
     });
 
-    client.conn.on('packetCreate', ({ type }) => {
+    client.conn.on('packetCreate', ({ type }: Packet) => {
       if (type === 'ping')
         this.logger.debug({
           id: client.id,
@@ -63,7 +64,7 @@ export class NotificationGateway
         });
     });
 
-    client.conn.on('packet', ({ type }) => {
+    client.conn.on('packet', ({ type }: Packet) => {
       if (type === 'pong')
         this.logger.debug({
           id: client.id,

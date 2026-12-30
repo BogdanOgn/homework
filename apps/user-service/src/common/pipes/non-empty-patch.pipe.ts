@@ -7,7 +7,7 @@ export class NonEmptyPatchPipe implements PipeTransform<unknown, object> {
       !value ||
       typeof value !== 'object' ||
       Array.isArray(value) ||
-      Object.values(value).every((field) => field === undefined)
+      Object.values(value).every((field: unknown) => field === undefined)
     ) {
       throw new BadRequestException('Provide at least one field to update');
     }
