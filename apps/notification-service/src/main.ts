@@ -54,7 +54,7 @@ async function bootstrap() {
   });
 
   await ensureKafkaTopics(brokers);
-
+  await app.init();
   await app.startAllMicroservices();
   await app.listen(port);
 }
