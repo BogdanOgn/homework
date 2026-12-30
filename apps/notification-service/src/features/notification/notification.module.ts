@@ -10,6 +10,7 @@ import {
 } from './schemas/notification.schema.js';
 import { makeGaugeProvider } from '@willsoto/nestjs-prometheus';
 import { NOTIFICATION_WS_CONNECTIONS } from '../../common/constants/notification-metrics.constant.js';
+import { NotificationRepository } from './notification.repository.js';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { NOTIFICATION_WS_CONNECTIONS } from '../../common/constants/notification
   providers: [
     NotificationGateway,
     NotificationService,
+    NotificationRepository,
     makeGaugeProvider({
       name: NOTIFICATION_WS_CONNECTIONS,
       help: 'Current number of connected notification sockets',

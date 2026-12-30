@@ -5,7 +5,7 @@ export type NotificationDocument = HydratedDocument<Notification>;
 
 @Schema()
 export class Notification {
-  @Prop()
+  @Prop({ required: true, unique: true })
   eventId!: string;
 
   @Prop()
@@ -19,6 +19,9 @@ export class Notification {
 
   @Prop()
   occurredAt!: Date;
+
+  @Prop({ type: Date, default: null })
+  emittedAt!: Date | null;
 }
 
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
