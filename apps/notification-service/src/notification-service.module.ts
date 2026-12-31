@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { NotificationModule } from './features/notification/notification.module.js';
+import { HealthRepository } from './features/health/health.repository.js';
 import { ConfigModule, ConfigType } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
   accessTokenConfig,
   AppLoggerModule,
   ClsAppModule,
+  HealthModule,
   kafkaConfig,
   PrometheusAppModule,
 } from '@app/common';
@@ -36,6 +38,7 @@ import { envConfig } from './configs/env.schema.js';
     ClsAppModule,
     AppLoggerModule.forRoot('notification-service'),
     PrometheusAppModule,
+    HealthModule.register(HealthRepository),
     NotificationModule,
   ],
 })

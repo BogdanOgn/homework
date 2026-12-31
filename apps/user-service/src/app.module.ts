@@ -22,6 +22,7 @@ import {
   accessTokenConfig,
   AppLoggerModule,
   ClsAppModule,
+  HealthModule,
   kafkaConfig,
   PrometheusAppModule,
 } from '@app/common';
@@ -33,6 +34,7 @@ import { S3Config } from './configs/s3.config.js';
 import { avatarCleanupConfig } from './configs/avatar-cleanup.config.js';
 import { redisConfig } from './configs/redis.config.js';
 import { OutboxModule } from '@features/outbox/outbox.module.js';
+import { HealthRepository } from './features/health/health.repository.js';
 
 @Module({
   imports: [
@@ -86,6 +88,7 @@ import { OutboxModule } from '@features/outbox/outbox.module.js';
     PrometheusAppModule,
     AppLoggerModule.forRoot('user-service'),
     PrismaModule,
+    HealthModule.register(HealthRepository),
     UserModule,
     AvatarModule,
     BalanceModule,
