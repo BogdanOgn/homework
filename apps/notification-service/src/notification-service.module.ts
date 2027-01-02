@@ -8,6 +8,7 @@ import {
   AppLoggerModule,
   ClsAppModule,
   HealthModule,
+  ShutdownService,
   kafkaConfig,
   PrometheusAppModule,
 } from '@app/common';
@@ -41,5 +42,6 @@ import { envConfig } from './configs/env.schema.js';
     HealthModule.register(HealthRepository),
     NotificationModule,
   ],
+  providers: [ShutdownService],
 })
 export class NotificationServiceModule {}

@@ -2,7 +2,7 @@ import { ClsService } from 'nestjs-cls';
 import { randomUUID } from 'node:crypto';
 import { ImagesService } from '@features/images/images.service.js';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import type {
   CleanupQueue,
@@ -14,7 +14,8 @@ import { AvatarService } from '@features/avatar/avatar.service.js';
 import { avatarCleanupConfig } from '@config/avatar-cleanup.config.js';
 
 @Injectable()
-export class AvatarCleanupService {
+export class AvatarCleanupService implements OnModuleDestroy {
+  private job?: CronJob;
   private readonly AVATARS_DELETE_SIZE: number;
   private readonly AVATARS_CRON_EXPRESSION: string;
   private readonly AVATAR_CLEANUP_MS: number;
@@ -34,12 +35,17 @@ export class AvatarCleanupService {
   }
 
   onModuleInit(): void {
-    const job = new CronJob(this.AVATARS_CRON_EXPRESSION, () =>
-      this.addCleanupQueue(),
-    );
+    this.job = CronJob.from({
+      cronTime: this.AVATARS_CRON_EXPRESSION,
+      onTick: () => this.addCleanupQueue(),
+      waitForCompletion: true,
+    });
+    this.schedulerRegistry.addCronJob('cleanup', this.job);
+    this.job.start();
+  }
 
-    this.schedulerRegistry.addCronJob('cleanup', job);
-    job.start();
+  async onModuleDestroy(): Promise<void> {
+    await this.job?.stop();
   }
 
   async addCleanupQueue(): Promise<void> {

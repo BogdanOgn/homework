@@ -23,6 +23,7 @@ import {
   AppLoggerModule,
   ClsAppModule,
   HealthModule,
+  ShutdownService,
   kafkaConfig,
   PrometheusAppModule,
 } from '@app/common';
@@ -101,6 +102,7 @@ import { HealthRepository } from './features/health/health.repository.js';
   ],
   controllers: [],
   providers: [
+    ShutdownService,
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,

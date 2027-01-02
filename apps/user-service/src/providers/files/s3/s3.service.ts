@@ -1,5 +1,10 @@
 import * as AWS from '@aws-sdk/client-s3';
-import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnApplicationShutdown,
+} from '@nestjs/common';
 
 import { IFileService } from '../files.adapter.js';
 import { S3Lib } from './constants/do-spaces-service-lib.constant.js';
@@ -15,7 +20,7 @@ import { S3Config } from '@config/s3.config.js';
 import { avatarCleanupConfig } from '@config/avatar-cleanup.config.js';
 
 @Injectable()
-export class S3Service extends IFileService implements OnModuleDestroy {
+export class S3Service extends IFileService implements OnApplicationShutdown {
   private readonly logger = new Logger(S3Service.name);
   private readonly bucketName: string;
   private readonly AVATAR_ABORT_SIGNAL_MS: number;
@@ -103,7 +108,7 @@ export class S3Service extends IFileService implements OnModuleDestroy {
     return { deleted, failed };
   }
 
-  onModuleDestroy(): void {
+  onApplicationShutdown(): void {
     this.s3.destroy();
   }
 }

@@ -113,7 +113,7 @@ describe('AvatarCleanupService', () => {
   });
 
   describe('onModuleInit', () => {
-    it('register cron job with expression from env', () => {
+    it('registers the cleanup schedule and stops it on shutdown', async () => {
       avatarCleanupService.onModuleInit();
 
       expect(schedulerRegistry.addCronJob).toHaveBeenCalledTimes(1);
@@ -124,7 +124,9 @@ describe('AvatarCleanupService', () => {
       expect(job).toBeInstanceOf(CronJob);
       expect(job.cronTime.source).toBe(config.avatarsCronExpression);
 
-      void job.stop();
+      expect(job.waitForCompletion).toBe(true);
+      await avatarCleanupService.onModuleDestroy();
+      expect(job.isActive).toBe(false);
     });
   });
 

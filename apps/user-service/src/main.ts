@@ -4,7 +4,12 @@ import { AppModule } from './app.module.js';
 import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import cookieParser from 'cookie-parser';
-import { HttpExceptionFilter, requestContext, setupSwagger } from '@app/common';
+import {
+  HttpExceptionFilter,
+  requestContext,
+  setupSwagger,
+  ShutdownService,
+} from '@app/common';
 import { appConfig } from './configs/app.config.js';
 import { ConfigType } from '@nestjs/config';
 
@@ -16,6 +21,7 @@ async function bootstrap() {
   const { port } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
   app.useLogger(app.get(Logger));
+  app.use(app.get(ShutdownService).middleware);
   app.use(requestContext);
   app.use(cookieParser());
   app.useGlobalPipes(

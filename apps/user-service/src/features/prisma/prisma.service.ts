@@ -2,8 +2,8 @@ import {
   Inject,
   Injectable,
   Logger,
-  OnModuleDestroy,
   OnModuleInit,
+  OnApplicationShutdown,
 } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@generated/prisma/client.js';
@@ -13,7 +13,7 @@ import { postgresConfig } from '@config/database.config.js';
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
+  implements OnModuleInit, OnApplicationShutdown
 {
   private readonly logger = new Logger(PrismaService.name);
 
@@ -31,8 +31,8 @@ export class PrismaService
     await this.$connect();
   }
 
-  async onModuleDestroy(): Promise<void> {
-    this.logger.log('⭕️ Prisma was stopped');
+  async onApplicationShutdown(): Promise<void> {
     await this.$disconnect();
+    this.logger.log('⭕️ Prisma was stopped');
   }
 }

@@ -1,7 +1,9 @@
 import 'dotenv/config';
+import type { Consumer, Kafka, Producer } from 'kafkajs';
 import { NestFactory } from '@nestjs/core';
 import { NotificationServiceModule } from './notification-service.module.js';
 import {
+  ShutdownService,
   HttpExceptionFilter,
   kafkaConfig,
   requestContext,
@@ -22,9 +24,11 @@ async function bootstrap() {
   const { port } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
   app.useLogger(app.get(Logger));
+  const shutdown = app.get(ShutdownService);
+  app.use(shutdown.middleware);
   app.use(requestContext);
 
-  app.connectMicroservice<MicroserviceOptions>({
+  const kafka = app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.KAFKA,
     options: {
       client: {
@@ -56,6 +60,9 @@ async function bootstrap() {
   await ensureKafkaTopics(brokers);
   await app.init();
   await app.startAllMicroservices();
+  // Finish deliveries while Socket.IO and MongoDB are still available.
+  const [, consumer] = kafka.unwrap<[Kafka, Consumer, Producer]>();
+  shutdown.onDrain(() => consumer.stop());
   await app.listen(port);
 }
 await bootstrap();

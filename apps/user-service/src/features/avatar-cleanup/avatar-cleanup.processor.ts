@@ -1,11 +1,14 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { AvatarCleanupService } from './avatar-cleanup.service.js';
-import { Logger } from '@nestjs/common';
+import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { type CleanupJob } from './types/avatar.types.js';
 import { CLS_ID, ClsService } from 'nestjs-cls';
 
 @Processor('avatars')
-export class AvatarsCleanupProcessor extends WorkerHost {
+export class AvatarsCleanupProcessor
+  extends WorkerHost
+  implements OnModuleDestroy
+{
   private readonly logger = new Logger(AvatarsCleanupProcessor.name);
 
   constructor(
@@ -13,6 +16,11 @@ export class AvatarsCleanupProcessor extends WorkerHost {
     private readonly cls: ClsService,
   ) {
     super();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    // Pause this worker only. BullMQ waits for its current job.
+    await this.worker.pause();
   }
 
   async process(job: CleanupJob): Promise<void> {
