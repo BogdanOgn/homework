@@ -2,7 +2,10 @@ import { PrismaService } from '@features/prisma/prisma.service.js';
 import type { Outbox, Prisma } from '@generated/prisma/client.js';
 import { OutboxStatus } from '@generated/prisma/enums.js';
 import { Injectable } from '@nestjs/common';
-import { OUTBOX_LEASE_MS } from './constants/outbox.constants.js';
+import {
+  OUTBOX_BATCH_SIZE,
+  OUTBOX_LEASE_MS,
+} from './constants/outbox.constants.js';
 import type { OutboxClaim } from './types/outbox.types.js';
 
 @Injectable()
@@ -21,9 +24,18 @@ export class OutboxRepository {
   async findAvailable(): Promise<Outbox[]> {
     return this.prismaService.outbox.findMany({
       where: this.availableAt(new Date()),
-      take: 10,
+      take: OUTBOX_BATCH_SIZE,
       orderBy: [{ nextAttemptAt: 'asc' }, { createdAt: 'asc' }],
     });
+  }
+
+  async findNextPendingAt(): Promise<Date | undefined> {
+    const event = await this.prismaService.outbox.findFirst({
+      where: { status: OutboxStatus.PENDING },
+      orderBy: { nextAttemptAt: 'asc' },
+      select: { nextAttemptAt: true },
+    });
+    return event?.nextAttemptAt;
   }
 
   async claim(id: string, attempts: number): Promise<OutboxClaim | null> {

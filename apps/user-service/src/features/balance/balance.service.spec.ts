@@ -9,6 +9,7 @@ import {
 import { createCache } from 'cache-manager';
 import { Prisma } from '@generated/prisma/client.js';
 import { UserCacheService } from '@features/user/user-cache.service.js';
+import { OutboxService } from '@features/outbox/outbox.service.js';
 import { BalanceService } from './balance.service.js';
 import { BalanceRepository } from './balance.repository.js';
 
@@ -27,6 +28,7 @@ describe('BalanceService', () => {
   let service: BalanceService;
   let cache: ReturnType<typeof createCache>;
   let userCache: UserCacheService;
+  const outbox = { notify: vi.fn() };
   const repository = {
     balanceTransfer: vi.fn<BalanceRepository['balanceTransfer']>(),
     getBalanceTransferHistory:
@@ -42,6 +44,7 @@ describe('BalanceService', () => {
         UserCacheService,
         { provide: CACHE_MANAGER, useValue: cache },
         { provide: BalanceRepository, useValue: repository },
+        { provide: OutboxService, useValue: outbox },
       ],
     }).compile();
     service = moduleRef.get(BalanceService);
@@ -78,6 +81,7 @@ describe('BalanceService', () => {
       expect(await cache.get(`user:${id}:version`)).toBeTypeOf('string');
     }
     expect(await cache.get('user:list')).toBeTypeOf('string');
+    expect(outbox.notify).toHaveBeenCalledOnce();
   });
 
   it('rejects transfers to self before accessing accounts', async () => {
@@ -98,6 +102,7 @@ describe('BalanceService', () => {
       service.balanceTransfer(dto, senderId, idempotencyKey),
     ).resolves.toEqual(transfer);
     expect(invalidate).not.toHaveBeenCalled();
+    expect(outbox.notify).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -115,6 +120,7 @@ describe('BalanceService', () => {
         service.balanceTransfer(dto, senderId, idempotencyKey),
       ).rejects.toThrow(error);
       expect(await cache.get('user:list')).toBeUndefined();
+      expect(outbox.notify).not.toHaveBeenCalled();
     },
   );
 

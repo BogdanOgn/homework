@@ -26,5 +26,6 @@ import { OutboxService } from './outbox.service.js';
     ]),
   ],
   providers: [OutboxService, OutboxRepository],
+  exports: [OutboxService],
 })
 export class OutboxModule {}

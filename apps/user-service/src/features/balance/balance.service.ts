@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 
 import { UserCacheService } from '@features/user/user-cache.service.js';
+import { OutboxService } from '@features/outbox/outbox.service.js';
 import { BalanceTransferDto } from './dto/balance-transfer.dto.js';
 import { IBalanceTransferResponse } from './types/balance.types.js';
 import { BalanceTransferHistoryFiltersDto } from './dto/balance-transfer-history-filters.dto.js';
@@ -20,6 +21,7 @@ export class BalanceService {
   constructor(
     private readonly userCache: UserCacheService,
     private readonly balanceRepository: BalanceRepository,
+    private readonly outbox: OutboxService,
   ) {}
 
   async balanceTransfer(
@@ -74,6 +76,7 @@ export class BalanceService {
       return transfer.response;
     }
 
+    this.outbox.notify();
     await this.userCache.invalidate(userId, recipientId);
 
     this.logger.log(
